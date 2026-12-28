@@ -3,8 +3,6 @@ name: Build Sunshine JAR
 on:
   push:
     branches: [main, master]
-  pull_request:
-    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -66,7 +64,7 @@ jobs:
               id 'net.minecraftforge.gradle' version '[6.0,6.2)'
           }
 
-          version = '4.0.0'
+          version = '6.0.0'
           group = 'com.example.sunshine'
 
           java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -110,7 +108,7 @@ jobs:
 
           [[mods]]
           modId="sunshine"
-          version="4.0.0"
+          version="6.0.0"
           displayName="Sunshine - Escanor"
           description='''七大罪·傲慢之罪 艾斯卡诺「太阳」能力'''
 
@@ -137,7 +135,6 @@ jobs:
             }
           }
           EOF
-
           cat > src/main/resources/assets/sunshine/lang/zh_cn.json <<'EOF'
           {
             "key.categories.sunshine": "太阳",
@@ -152,7 +149,9 @@ jobs:
             "message.sunshine.day": "§e☀ 太阳之力",
             "message.sunshine.night": "§7☾ 太阳之力",
             "message.sunshine.theone": "§6★ 天上天下唯我独尊 ★",
-            "message.sunshine.no_sun": "§c没有太阳，无法使用力量"
+            "message.sunshine.no_sun": "§c没有太阳，无法使用力量",
+            "message.sunshine.codekill": "§6☀ 区区代码，杀不死太阳",
+            "message.sunshine.time_locked": "§6☀ 太阳之下，时间不由人改"
           }
           EOF
 
@@ -170,7 +169,9 @@ jobs:
             "message.sunshine.day": "§e☀ Sunshine",
             "message.sunshine.night": "§7☾ Sunshine",
             "message.sunshine.theone": "§6★ THE ONE ★",
-            "message.sunshine.no_sun": "§cNo sun, no power"
+            "message.sunshine.no_sun": "§cNo sun, no power",
+            "message.sunshine.codekill": "§6☀ Mere code cannot slay the sun",
+            "message.sunshine.time_locked": "§6☀ Under the sun, time is not yours to command"
           }
           EOF
 
@@ -208,6 +209,7 @@ jobs:
             "textures": { "layer0": "minecraft:item/golden_boots" }
           }
           EOF
+
           cat > src/main/java/com/example/sunshine/SunshineMod.java <<'EOF'
           package com.example.sunshine;
 
@@ -281,9 +283,12 @@ jobs:
                   if (level == null) {
                       return 0.0;
                   }
+                  return intensityAt(level.getDayTime());
+              }
 
-                  long dayTime = level.getDayTime() % 24000L;
-                  double height = Math.cos((dayTime - 6000L) / 24000L * Math.PI * 2.0);
+              public static double intensityAt(long dayTime) {
+                  long t = ((dayTime % 24000L) + 24000L) % 24000L;
+                  double height = Math.cos((t - 6000L) / 24000L * Math.PI * 2.0);
 
                   double value;
                   if (height >= 0.0) {
@@ -367,7 +372,6 @@ jobs:
               }
           }
           EOF
-
           cat > src/main/java/com/example/sunshine/SunStorage.java <<'EOF'
           package com.example.sunshine;
 
@@ -447,6 +451,7 @@ jobs:
               }
           }
           EOF
+
           cat > src/main/java/com/example/sunshine/client/SunEffect.java <<'EOF'
           package com.example.sunshine.client;
 
@@ -783,6 +788,7 @@ jobs:
               }
           }
           EOF
+
           cat > src/main/java/com/example/sunshine/network/ModNetwork.java <<'EOF'
           package com.example.sunshine.network;
 
@@ -796,7 +802,7 @@ jobs:
 
           public final class ModNetwork {
 
-              private static final String VERSION = "4";
+              private static final String VERSION = "6";
 
               public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
                       new ResourceLocation(SunshineMod.MODID, "main"),
@@ -827,7 +833,6 @@ jobs:
               }
           }
           EOF
-
           cat > src/main/java/com/example/sunshine/network/SkillPacket.java <<'EOF'
           package com.example.sunshine.network;
 
@@ -966,10 +971,14 @@ jobs:
           package com.example.sunshine;
 
           import com.example.sunshine.item.GoldenArmorItem;
+          import net.minecraft.core.BlockPos;
           import net.minecraft.core.particles.ParticleTypes;
+          import net.minecraft.network.chat.Component;
           import net.minecraft.server.MinecraftServer;
           import net.minecraft.server.level.ServerLevel;
           import net.minecraft.server.level.ServerPlayer;
+          import net.minecraft.world.damagesource.DamageSource;
+          import net.minecraft.world.damagesource.DamageTypes;
           import net.minecraft.world.effect.MobEffect;
           import net.minecraft.world.effect.MobEffectInstance;
           import net.minecraft.world.effect.MobEffects;
@@ -979,7 +988,9 @@ jobs:
           import net.minecraft.world.entity.ai.attributes.AttributeInstance;
           import net.minecraft.world.entity.ai.attributes.Attributes;
           import net.minecraft.world.entity.player.Player;
+          import net.minecraft.world.level.levelgen.Heightmap;
           import net.minecraft.world.phys.AABB;
+          import net.minecraft.world.phys.Vec3;
           import net.minecraftforge.event.entity.EntityEvent;
           import net.minecraftforge.event.entity.living.LivingHurtEvent;
           import net.minecraftforge.event.entity.living.LivingKnockBackEvent;
@@ -989,12 +1000,17 @@ jobs:
 
           public final class SunAura {
 
+              private static final long MAX_TIME_JUMP = 4L;
               private static int tickCounter = 0;
+              private static long lastDayTime = -1L;
+              private static int lockMessageCooldown = 0;
 
               private SunAura() {
               }
 
               public static void tick(MinecraftServer server) {
+                  enforceNaturalTime(server);
+
                   tickCounter++;
                   boolean refreshStats = tickCounter % 20 == 0;
                   boolean heatTick = tickCounter % 10 == 0;
@@ -1024,6 +1040,43 @@ jobs:
                   }
                   if (tickCounter >= 20) {
                       tickCounter = 0;
+                  }
+              }
+
+              private static void enforceNaturalTime(MinecraftServer server) {
+                  ServerLevel overworld = server.overworld();
+                  if (overworld == null) {
+                      return;
+                  }
+
+                  if (lockMessageCooldown > 0) {
+                      lockMessageCooldown--;
+                  }
+
+                  long now = overworld.getDayTime();
+                  if (lastDayTime < 0L) {
+                      lastDayTime = now;
+                      return;
+                  }
+
+                  if (SunPower.intensityAt(lastDayTime) <= 0.0) {
+                      lastDayTime = now;
+                      return;
+                  }
+
+                  long expected = lastDayTime + 1L;
+                  if (Math.abs(now - expected) > MAX_TIME_JUMP) {
+                      overworld.setDayTime(expected);
+                      lastDayTime = expected;
+                      if (lockMessageCooldown <= 0) {
+                          lockMessageCooldown = 100;
+                          for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                              player.displayClientMessage(
+                                      Component.translatable("message.sunshine.time_locked"), true);
+                          }
+                      }
+                  } else {
+                      lastDayTime = now;
                   }
               }
 
@@ -1112,6 +1165,26 @@ jobs:
                   }
               }
 
+              private static boolean isCodeKill(DamageSource source) {
+                  return source.is(DamageTypes.GENERIC_KILL)
+                          || source.is(DamageTypes.FELL_OUT_OF_WORLD);
+              }
+
+              private static void rescueFromVoid(ServerPlayer player) {
+                  if (player.getY() > player.level().getMinBuildHeight() - 32.0) {
+                      return;
+                  }
+                  ServerLevel level = player.serverLevel();
+                  BlockPos column = player.blockPosition();
+                  BlockPos top = level.getHeightmapPos(
+                          Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
+                  player.teleportTo(column.getX() + 0.5, top.getY() + 1.0, column.getZ() + 0.5);
+                  player.setDeltaMovement(Vec3.ZERO);
+                  player.fallDistance = 0.0F;
+                  player.displayClientMessage(
+                          Component.translatable("message.sunshine.codekill"), true);
+              }
+
               @SubscribeEvent
               public static void onLivingHurt(LivingHurtEvent event) {
                   if (!(event.getEntity() instanceof ServerPlayer player)) {
@@ -1124,6 +1197,19 @@ jobs:
                   if (it <= 0.0) {
                       return;
                   }
+
+                  DamageSource source = event.getSource();
+                  if (isCodeKill(source)) {
+                      event.setCanceled(true);
+                      if (source.is(DamageTypes.FELL_OUT_OF_WORLD)) {
+                          rescueFromVoid(player);
+                      } else {
+                          player.displayClientMessage(
+                                  Component.translatable("message.sunshine.codekill"), true);
+                      }
+                      return;
+                  }
+
                   float reduction = SunPower.damageReduction(it);
                   event.setAmount(event.getAmount() * (1.0F - reduction));
               }
@@ -1264,7 +1350,8 @@ jobs:
                   }
                   return true;
               }
-          EOFpublic static void useSlash(ServerPlayer player) {
+
+              public static void useSlash(ServerPlayer player) {
                   if (!checkSun(player)) {
                       return;
                   }
@@ -1286,8 +1373,8 @@ jobs:
                   ModNetwork.sendToAll(level, new SunEffectPacket(
                           SunEffectPacket.SLASH, origin, dir, Vec3.ZERO, now, SLASH_LIFE, 1.0F));
               }
-
-              public static void useSuperSlash(ServerPlayer player) {
+          EOF
+          public static void useSuperSlash(ServerPlayer player) {
                   if (!checkSun(player)) {
                       return;
                   }
@@ -1362,7 +1449,9 @@ jobs:
                           player.getUUID(), radius, damage));
                   ModNetwork.sendToAll(level, new SunEffectPacket(
                           SunEffectPacket.SUN, origin, dir, Vec3.ZERO, now, SUN_LIFE, radius));
-              }private static void tickSlashes(long now) {
+              }
+
+              private static void tickSlashes(long now) {
                   if (SLASHES.isEmpty()) {
                       return;
                   }
@@ -1393,8 +1482,7 @@ jobs:
                       }
                   }
               }
-
-              private static void tickSuns(long now) {
+          private static void tickSuns(long now) {
                   if (SUNS.isEmpty()) {
                       return;
                   }
@@ -1463,8 +1551,8 @@ jobs:
                       iterator.remove();
                   }
               }
-          EOF
-          private static void explode(MiniSun sun) {
+
+              private static void explode(MiniSun sun) {
                   Vec3 pos = sun.pos;
                   ServerLevel level = sun.level;
 
@@ -1544,6 +1632,510 @@ jobs:
                           living.die(source);
                       }
                   }
+              }
+          }
+          EOF
+          cat > src/main/java/com/example/sunshine/client/ModClient.java <<'EOF'
+          package com.example.sunshine.client;
+
+          import com.example.sunshine.SunPower;
+          import com.example.sunshine.SunSkills;
+          import com.example.sunshine.SunStorage;
+          import com.example.sunshine.SunshineMod;
+          import com.example.sunshine.network.ChargePacket;
+          import com.example.sunshine.network.ModNetwork;
+          import com.example.sunshine.network.SkillPacket;
+          import com.mojang.blaze3d.vertex.PoseStack;
+          import net.minecraft.client.Minecraft;
+          import net.minecraft.client.multiplayer.ClientLevel;
+          import net.minecraft.core.particles.ParticleTypes;
+          import net.minecraft.world.entity.player.Player;
+          import net.minecraft.world.phys.Vec3;
+          import net.minecraftforge.api.distmarker.Dist;
+          import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+          import net.minecraftforge.client.event.RenderPlayerEvent;
+          import net.minecraftforge.event.TickEvent;
+          import net.minecraftforge.eventbus.api.SubscribeEvent;
+          import net.minecraftforge.fml.common.Mod;
+          import net.minecraftforge.network.PacketDistributor;
+
+          import java.util.Random;
+
+          @Mod.EventBusSubscriber(modid = SunshineMod.MODID, value = Dist.CLIENT)
+          public final class ModClient {
+
+              private static final Random RANDOM = new Random();
+              private static int tickCounter = 0;
+
+              private static boolean charging = false;
+              private static long chargeStart = 0L;
+
+              public static boolean isCharging() {
+                  return charging;
+              }
+
+              public static double getCharge() {
+                  if (!charging) {
+                      return 0.0;
+                  }
+                  long held = System.currentTimeMillis() - chargeStart;
+                  return Math.min(1.0, held / 3000.0);
+              }
+
+              @Mod.EventBusSubscriber(modid = SunshineMod.MODID, value = Dist.CLIENT,
+                      bus = Mod.EventBusSubscriber.Bus.MOD)
+              public static final class ModBus {
+
+                  @SubscribeEvent
+                  public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
+                      ModKeys.register(event);
+                  }
+              }
+
+              @SubscribeEvent
+              public static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
+                  Player player = event.getEntity();
+                  double it = SunStorage.effectiveIntensity(player);
+                  if (it <= 0.0) {
+                      return;
+                  }
+                  float scale = SunPower.bodyScale(it);
+                  PoseStack poseStack = event.getPoseStack();
+                  poseStack.pushPose();
+                  poseStack.scale(scale, scale, scale);
+              }
+
+              @SubscribeEvent
+              public static void onRenderPlayerPost(RenderPlayerEvent.Post event) {
+                  double it = SunStorage.effectiveIntensity(event.getEntity());
+                  if (it <= 0.0) {
+                      return;
+                  }
+                  event.getPoseStack().popPose();
+              }
+
+              @SubscribeEvent
+              public static void onClientTick(TickEvent.ClientTickEvent event) {
+                  if (event.phase != TickEvent.Phase.END) {
+                      return;
+                  }
+
+                  Minecraft mc = Minecraft.getInstance();
+                  if (mc.player == null || mc.level == null) {
+                      charging = false;
+                      return;
+                  }
+
+                  while (ModKeys.SLASH.consumeClick()) {
+                      ModNetwork.CHANNEL.send(PacketDistributor.SERVER.noArg(),
+                              new SkillPacket(SunSkills.SLASH));
+                  }
+                  while (ModKeys.SUPER_SLASH.consumeClick()) {
+                      ModNetwork.CHANNEL.send(PacketDistributor.SERVER.noArg(),
+                              new SkillPacket(SunSkills.SUPER_SLASH));
+                  }
+
+                  boolean sunDown = mc.screen == null && ModKeys.SUN.isDown()
+                          && SunPower.canUseSkills(SunStorage.effectiveIntensity(mc.player));
+                  if (sunDown) {
+                      if (!charging) {
+                          charging = true;
+                          chargeStart = System.currentTimeMillis();
+                          ModNetwork.CHANNEL.send(PacketDistributor.SERVER.noArg(),
+                                  new ChargePacket(false));
+                      }
+                  } else if (charging) {
+                      charging = false;
+                      ModNetwork.CHANNEL.send(PacketDistributor.SERVER.noArg(),
+                              new ChargePacket(true));
+                  }
+
+                  tickCounter++;
+                  if (tickCounter < 10) {
+                      return;
+                  }
+                  tickCounter = 0;
+
+                  double it = SunStorage.effectiveIntensity(mc.player);
+
+                  if (it > 0.5 && mc.level instanceof ClientLevel clientLevel) {
+                      Vec3 pos = mc.player.position();
+                      for (int i = 0; i < 4; i++) {
+                          clientLevel.addParticle(ParticleTypes.FLAME,
+                                  pos.x + (RANDOM.nextDouble() - 0.5) * 1.0,
+                                  pos.y + RANDOM.nextDouble() * 2.1,
+                                  pos.z + (RANDOM.nextDouble() - 0.5) * 1.0,
+                                  0.0, 0.06, 0.0);
+                      }
+                  }
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/example/sunshine/client/SunHud.java <<'EOF'
+          package com.example.sunshine.client;
+
+          import com.example.sunshine.SunPower;
+          import com.example.sunshine.SunStorage;
+          import com.example.sunshine.SunshineMod;
+          import net.minecraft.ChatFormatting;
+          import net.minecraft.client.Minecraft;
+          import net.minecraft.client.gui.GuiGraphics;
+          import net.minecraft.network.chat.Component;
+          import net.minecraft.world.entity.player.Player;
+          import net.minecraft.world.item.ItemStack;
+          import net.minecraftforge.api.distmarker.Dist;
+          import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+          import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+          import net.minecraftforge.eventbus.api.SubscribeEvent;
+          import net.minecraftforge.fml.common.Mod;
+
+          @Mod.EventBusSubscriber(modid = SunshineMod.MODID, value = Dist.CLIENT)
+          public final class SunHud {
+
+              private static final int BAR_WIDTH = 200;
+              private static final int BAR_HEIGHT = 10;
+
+              private SunHud() {
+              }
+
+              @SubscribeEvent
+              public static void onRenderGui(RenderGuiOverlayEvent.Pre event) {
+                  if (event.getOverlay() != VanillaGuiOverlay.PLAYER_HEALTH.type()) {
+                      return;
+                  }
+                  Minecraft mc = Minecraft.getInstance();
+                  if (mc.player == null || mc.level == null) {
+                      return;
+                  }
+
+                  event.setCanceled(true);
+
+                  Player player = mc.player;
+                  double it = SunStorage.effectiveIntensity(player);
+                  float health = player.getHealth();
+                  float max = player.getMaxHealth();
+                  boolean theOne = SunPower.isTheOne(it);
+                  boolean night = SunPower.isNight(SunPower.intensity(mc.level));
+                  boolean stored = SunStorage.isUsingStored(player);
+
+                  GuiGraphics graphics = event.getGuiGraphics();
+                  int screenWidth = mc.getWindow().getGuiScaledWidth();
+                  int screenHeight = mc.getWindow().getGuiScaledHeight();
+
+                  int x = screenWidth / 2 - BAR_WIDTH / 2;
+                  int y = screenHeight - 52;
+
+                  graphics.fill(x - 2, y - 2, x + BAR_WIDTH + 2, y + BAR_HEIGHT + 2,
+                          0xB0000000);
+                  graphics.fill(x, y, x + BAR_WIDTH, y + BAR_HEIGHT, 0xFF404040);
+
+                  int filled = (int) (BAR_WIDTH * Math.max(0.0F, Math.min(1.0F, health / max)));
+                  int color = theOne ? 0xFFFFD700
+                          : stored ? 0xFF66CCFF
+                          : night ? 0xFF5566AA
+                          : it > 0.3 ? 0xFFFFAA00 : 0xFFCC8800;
+                  if (filled > 0) {
+                      graphics.fill(x, y, x + filled, y + BAR_HEIGHT, color);
+                  }
+
+                  graphics.fill(x, y, x + BAR_WIDTH, y + 1, 0x80FFFFFF);
+                  graphics.fill(x, y + BAR_HEIGHT - 1, x + BAR_WIDTH, y + BAR_HEIGHT, 0x80000000);
+
+                  String text = String.format("%,.0f / %,.0f", health, max);
+                  graphics.drawString(mc.font, text,
+                          screenWidth / 2 - mc.font.width(text) / 2,
+                          y - 12, 0xFFFFFFFF);
+
+                  ItemStack axe = SunStorage.findRhitta(player);
+                  if (!axe.isEmpty()) {
+                      double storedValue = SunStorage.getStored(axe);
+                      int axeY = y + BAR_HEIGHT + 6;
+
+                      graphics.fill(x, axeY, x + BAR_WIDTH, axeY + 6, 0xB0000000);
+                      int axeFilled = (int) (BAR_WIDTH * (storedValue / SunStorage.MAX_SECONDS));
+                      if (axeFilled > 0) {
+                          graphics.fill(x, axeY, x + axeFilled, axeY + 6, 0xFF33AAFF);
+                      }
+
+                      String axeText = "斧中储存 " + (int) storedValue + "s";
+                      graphics.drawString(mc.font, axeText, x, axeY - 10, 0xFF99DDFF);
+                  }
+
+                  String state;
+                  int stateColor;
+                  if (theOne) {
+                      state = Component.translatable("message.sunshine.theone").getString();
+                      stateColor = 0xFFFFD700;
+                  } else if (stored) {
+                      state = "§b⚔ 使用储存的太阳之力 " + (int) (it * 100) + "%";
+                      stateColor = 0xFF66CCFF;
+                  } else if (night) {
+                      state = "§7☾ 太阳之力 " + (int) (SunPower.intensity(mc.level) * 100) + "%";
+                      stateColor = 0xFF9999CC;
+                  } else {
+                      state = "§e☀ 太阳之力 " + (int) (it * 100) + "%";
+                      stateColor = 0xFFFFFF55;
+                  }
+
+                  int stateY = axe.isEmpty() ? y + BAR_HEIGHT + 4 : y + BAR_HEIGHT + 18;
+                  graphics.drawString(mc.font, state,
+                          screenWidth / 2 - mc.font.width(ChatFormatting.stripFormatting(state)) / 2,
+                          stateY, stateColor);
+
+                  if (theOne) {
+                      graphics.fill(x, stateY - 2, x + BAR_WIDTH, stateY - 1, 0xFFFFD700);
+                  }
+              }
+          }
+          EOF
+          cat > src/main/java/com/example/sunshine/client/SunRenderer.java <<'EOF'
+          package com.example.sunshine.client;
+
+          import com.example.sunshine.SunshineMod;
+          import com.mojang.blaze3d.platform.GlStateManager;
+          import com.mojang.blaze3d.systems.RenderSystem;
+          import com.mojang.blaze3d.vertex.BufferBuilder;
+          import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+          import com.mojang.blaze3d.vertex.PoseStack;
+          import com.mojang.blaze3d.vertex.Tesselator;
+          import com.mojang.blaze3d.vertex.VertexFormat;
+          import net.minecraft.client.Minecraft;
+          import net.minecraft.client.multiplayer.ClientLevel;
+          import net.minecraft.client.renderer.GameRenderer;
+          import net.minecraft.world.phys.Vec3;
+          import net.minecraftforge.api.distmarker.Dist;
+          import net.minecraftforge.client.event.RenderLevelStageEvent;
+          import net.minecraftforge.eventbus.api.SubscribeEvent;
+          import net.minecraftforge.fml.common.Mod;
+          import org.joml.Matrix4f;
+
+          import java.util.Iterator;
+          import java.util.List;
+
+          @Mod.EventBusSubscriber(modid = SunshineMod.MODID, value = Dist.CLIENT)
+          public final class SunRenderer {
+
+              private static final int SEGMENTS = 24;
+
+              private SunRenderer() {
+              }
+
+              @SubscribeEvent
+              public static void onRenderLevel(RenderLevelStageEvent event) {
+                  if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+                      return;
+                  }
+                  ClientLevel level = Minecraft.getInstance().level;
+                  if (level == null) {
+                      return;
+                  }
+
+                  long time = level.getGameTime();
+                  List<SunEffect> effects = ClientEffects.get();
+                  effects.removeIf(effect -> time - effect.start() >= effect.duration());
+                  if (effects.isEmpty() && !ModClient.isCharging()) {
+                      return;
+                  }
+
+                  float partial = event.getPartialTick();
+                  PoseStack poseStack = event.getPoseStack();
+                  Vec3 camera = event.getCamera().getPosition();
+                  poseStack.pushPose();
+                  poseStack.translate(-camera.x, -camera.y, -camera.z);
+                  Matrix4f matrix = poseStack.last().pose();
+
+                  RenderSystem.setShader(GameRenderer::getPositionColorShader);
+                  RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                  RenderSystem.enableBlend();
+                  RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
+                          GlStateManager.DestFactor.ONE, GlStateManager.SourceFactor.ONE,
+                          GlStateManager.DestFactor.ZERO);
+                  RenderSystem.disableCull();
+                  RenderSystem.depthMask(false);
+                  RenderSystem.disableDepthTest();
+
+                  Tesselator tesselator = Tesselator.getInstance();
+                  BufferBuilder buffer = tesselator.getBuilder();
+                  buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+
+                  Iterator<SunEffect> iterator = effects.iterator();
+                  while (iterator.hasNext()) {
+                      SunEffect effect = iterator.next();
+                      float age = (time - effect.start()) + partial;
+                      float progress = age / effect.duration();
+                      if (progress < 0.0F || progress > 1.0F) {
+                          continue;
+                      }
+                      float fade = 1.0F - progress * progress;
+
+                      switch (effect.type()) {
+                          case 0 -> drawSlash(buffer, matrix, effect, age, camera, fade);
+                          case 1 -> drawSun(buffer, matrix, effect, age, camera, fade);
+                          case 2 -> drawSuperSlash(buffer, matrix, effect, camera, fade);
+                          default -> drawExplosion(buffer, matrix, effect, camera, fade);
+                      }
+                  }
+
+                  if (ModClient.isCharging() && Minecraft.getInstance().player != null) {
+                      drawCharging(buffer, matrix, camera);
+                  }
+
+                  tesselator.end();
+
+                  RenderSystem.enableCull();
+                  RenderSystem.depthMask(true);
+                  RenderSystem.enableDepthTest();
+                  RenderSystem.disableBlend();
+                  poseStack.popPose();
+              }
+
+              private static void drawCharging(BufferBuilder buffer, Matrix4f matrix, Vec3 camera) {
+                  Minecraft mc = Minecraft.getInstance();
+                  if (mc.player == null) {
+                      return;
+                  }
+                  double charge = ModClient.getCharge();
+                  Vec3 center = mc.player.getEyePosition()
+                          .add(mc.player.getLookAngle().scale(1.2));
+                  double radius = 0.3 + charge * 1.3;
+
+                  Vec3 toCam = camera.subtract(center).normalize();
+                  Vec3 right = new Vec3(0.0, 1.0, 0.0).cross(toCam).normalize();
+                  Vec3 up = toCam.cross(right).normalize();
+
+                  for (int i = 0; i < 4; i++) {
+                      double r = radius * (1.0 - i * 0.22);
+                      float alpha = 0.15F + i * 0.18F;
+                      sphere(buffer, matrix, center, right, up, r, alpha,
+                              255, 180 + i * 15, 60 + i * 20);
+                  }
+              }
+
+              private static void drawSlash(BufferBuilder buffer, Matrix4f matrix,
+                                            SunEffect effect, float age, Vec3 camera, float fade) {
+                  Vec3 dir = effect.b().normalize();
+                  Vec3 center = effect.a().add(dir.scale(1.6 * age));
+
+                  Vec3 toCam = camera.subtract(center).normalize();
+                  Vec3 perp = dir.cross(toCam);
+                  if (perp.lengthSqr() < 1.0E-6) {
+                      return;
+                  }
+                  perp = perp.normalize();
+
+                  Vec3 from = center.add(dir.scale(1.2));
+                  Vec3 to = center.add(dir.scale(-1.2));
+
+                  for (int i = 0; i < 3; i++) {
+                      double width = 0.75 - i * 0.24;
+                      float alpha = fade * (0.15F + i * 0.18F);
+                      quad(buffer, matrix, from, to, perp, width, alpha, 255, 200, 90);
+                  }
+              }
+
+              private static void drawSun(BufferBuilder buffer, Matrix4f matrix,
+                                          SunEffect effect, float age, Vec3 camera, float fade) {
+                  Vec3 dir = effect.b().normalize();
+                  Vec3 center = effect.a().add(dir.scale(0.9 * age));
+                  double radius = effect.size();
+
+                  Vec3 toCam = camera.subtract(center).normalize();
+                  Vec3 right = new Vec3(0.0, 1.0, 0.0).cross(toCam).normalize();
+                  Vec3 up = toCam.cross(right).normalize();
+
+                  for (int i = 0; i < 4; i++) {
+                      double r = radius * (1.0 - i * 0.22);
+                      float alpha = fade * (0.15F + i * 0.18F);
+                      sphere(buffer, matrix, center, right, up, r, alpha,
+                              255, 180 + i * 15, 60 + i * 20);
+                  }
+              }
+
+              private static void drawSuperSlash(BufferBuilder buffer, Matrix4f matrix,
+                                                 SunEffect effect, Vec3 camera, float fade) {
+                  Vec3 center = effect.a().add(0, 1.0, 0);
+                  double radius = effect.size() * (0.5 + 0.5 * fade);
+
+                  Vec3 toCam = camera.subtract(center).normalize();
+                  Vec3 right = new Vec3(0.0, 1.0, 0.0).cross(toCam).normalize();
+                  Vec3 up = toCam.cross(right).normalize();
+
+                  for (int i = 0; i < 4; i++) {
+                      double r = radius * (1.0 - i * 0.2);
+                      float alpha = fade * (0.12F + i * 0.14F);
+                      sphere(buffer, matrix, center, right, up, r, alpha,
+                              255, 210, 120 + i * 20);
+                  }
+              }
+
+              private static void drawExplosion(BufferBuilder buffer, Matrix4f matrix,
+                                                SunEffect effect, Vec3 camera, float fade) {
+                  Vec3 center = effect.a();
+                  double radius = effect.size() * 2.5 * (1.0F - fade * 0.5);
+
+                  Vec3 toCam = camera.subtract(center).normalize();
+                  Vec3 right = new Vec3(0.0, 1.0, 0.0).cross(toCam).normalize();
+                  Vec3 up = toCam.cross(right).normalize();
+
+                  for (int i = 0; i < 3; i++) {
+                      double r = radius * (1.0 - i * 0.25);
+                      float alpha = fade * (0.15F + i * 0.18F);
+                      sphere(buffer, matrix, center, right, up, r, alpha,
+                              255, 160 + i * 20, 40 + i * 20);
+                  }
+              }
+
+              private static void quad(BufferBuilder buffer, Matrix4f matrix, Vec3 from, Vec3 to,
+                                       Vec3 perp, double width, float alpha,
+                                       int r, int g, int b) {
+                  Vec3 dir = to.subtract(from).normalize();
+                  double length = from.distanceTo(to);
+                  int a = (int) (alpha * 255);
+
+                  for (int i = 0; i < SEGMENTS; i++) {
+                      double t0 = (double) i / SEGMENTS;
+                      double t1 = (double) (i + 1) / SEGMENTS;
+                      double w0 = Math.sin(Math.PI * t0) * width * 0.5;
+                      double w1 = Math.sin(Math.PI * t1) * width * 0.5;
+
+                      Vec3 p0 = from.add(dir.scale(length * t0));
+                      Vec3 p1 = from.add(dir.scale(length * t1));
+
+                      vertex(buffer, matrix, p0.add(perp.scale(w0)), r, g, b, a);
+                      vertex(buffer, matrix, p1.add(perp.scale(w1)), r, g, b, a);
+                      vertex(buffer, matrix, p1.add(perp.scale(-w1)), r, g, b, a);
+
+                      vertex(buffer, matrix, p0.add(perp.scale(w0)), r, g, b, a);
+                      vertex(buffer, matrix, p1.add(perp.scale(-w1)), r, g, b, a);
+                      vertex(buffer, matrix, p0.add(perp.scale(-w0)), r, g, b, a);
+                  }
+              }
+
+              private static void sphere(BufferBuilder buffer, Matrix4f matrix, Vec3 center,
+                                         Vec3 right, Vec3 up, double radius, float alpha,
+                                         int r, int g, int b) {
+                  int a = (int) (alpha * 255);
+                  for (int i = 0; i < SEGMENTS; i++) {
+                      double a0 = (double) i / SEGMENTS * Math.PI * 2.0;
+                      double a1 = (double) (i + 1) / SEGMENTS * Math.PI * 2.0;
+
+                      Vec3 p0 = center.add(right.scale(Math.cos(a0) * radius))
+                              .add(up.scale(Math.sin(a0) * radius));
+                      Vec3 p1 = center.add(right.scale(Math.cos(a1) * radius))
+                              .add(up.scale(Math.sin(a1) * radius));
+
+                      vertex(buffer, matrix, center, r, g, b, a);
+                      vertex(buffer, matrix, p0, r, g, b, a);
+                      vertex(buffer, matrix, p1, r, g, b, a);
+                  }
+              }
+
+              private static void vertex(BufferBuilder buffer, Matrix4f matrix, Vec3 pos,
+                                         int r, int g, int b, int a) {
+                  buffer.vertex(matrix, (float) pos.x, (float) pos.y, (float) pos.z)
+                          .color(r, g, b, a)
+                          .endVertex();
               }
           }
           EOF
