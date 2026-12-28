@@ -30,7 +30,6 @@ jobs:
       - name: Generate Files and Build
         run: |
           set -euo pipefail
-
           rm -rf sunshine
           mkdir -p sunshine/src/main/java/com/example/sunshine/network
           mkdir -p sunshine/src/main/java/com/example/sunshine/client
@@ -38,7 +37,6 @@ jobs:
           mkdir -p sunshine/src/main/resources/META-INF
           mkdir -p sunshine/src/main/resources/assets/sunshine/lang
           mkdir -p sunshine/src/main/resources/assets/sunshine/models/item
-
           cd sunshine
 
           cat > settings.gradle <<'EOF'
@@ -159,223 +157,91 @@ jobs:
           EOF
 
           cat > src/main/resources/assets/sunshine/models/item/rhitta.json <<'EOF'
-          {
-            "parent": "item/generated",
-            "textures": { "layer0": "minecraft:item/golden_axe" }
-          }
+          { "parent": "item/generated", "textures": { "layer0": "minecraft:item/golden_axe" } }
           EOF
 
           cat > src/main/resources/assets/sunshine/models/item/golden_helmet.json <<'EOF'
-          {
-            "parent": "item/generated",
-            "textures": { "layer0": "minecraft:item/golden_helmet" }
-          }
+          { "parent": "item/generated", "textures": { "layer0": "minecraft:item/golden_helmet" } }
           EOF
 
           cat > src/main/resources/assets/sunshine/models/item/golden_chestplate.json <<'EOF'
-          {
-            "parent": "item/generated",
-            "textures": { "layer0": "minecraft:item/golden_chestplate" }
-          }
+          { "parent": "item/generated", "textures": { "layer0": "minecraft:item/golden_chestplate" } }
           EOF
 
           cat > src/main/resources/assets/sunshine/models/item/golden_leggings.json <<'EOF'
-          {
-            "parent": "item/generated",
-            "textures": { "layer0": "minecraft:item/golden_leggings" }
-          }
+          { "parent": "item/generated", "textures": { "layer0": "minecraft:item/golden_leggings" } }
           EOF
 
           cat > src/main/resources/assets/sunshine/models/item/golden_boots.json <<'EOF'
-          {
-            "parent": "item/generated",
-            "textures": { "layer0": "minecraft:item/golden_boots" }
-          }
+          { "parent": "item/generated", "textures": { "layer0": "minecraft:item/golden_boots" } }
           EOF
 
           cat > src/main/java/com/example/sunshine/SunEffect.java <<'EOF'
           package com.example.sunshine;
-
           import net.minecraft.world.phys.Vec3;
-
           public record SunEffect(int type, Vec3 a, Vec3 b, Vec3 c, long start, long duration, float size) {
-          }
-          EOF
-
-          cat > src/main/java/com/example/sunshine/SunshineMod.java <<'EOF'
-          package com.example.sunshine;
-
-          import com.example.sunshine.item.ModItems;
-          import com.example.sunshine.network.ModNetwork;
-          import net.minecraft.core.BlockPos;
-          import net.minecraft.core.particles.ParticleTypes;
-          import net.minecraft.network.chat.Component;
-          import net.minecraft.server.MinecraftServer;
-          import net.minecraft.server.level.ServerLevel;
-          import net.minecraft.server.level.ServerPlayer;
-          import net.minecraft.util.Mth;
-          import net.minecraft.world.damagesource.DamageSource;
-          import net.minecraft.world.damagesource.DamageTypes;
-          import net.minecraft.world.effect.MobEffect;
-          import net.minecraft.world.effect.MobEffectInstance;
-          import net.minecraft.world.effect.MobEffects;
-          import net.minecraft.world.entity.Entity;
-          import net.minecraft.world.entity.EntityDimensions;
-          import net.minecraft.world.entity.LivingEntity;
-          import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-          import net.minecraft.world.entity.ai.attributes.Attributes;
-          import net.minecraft.world.entity.ai.attributes.RangedAttribute;
-          import net.minecraft.world.entity.player.Player;
-          import net.minecraft.world.item.ItemStack;
-          import net.minecraft.world.level.Level;
-          import net.minecraft.world.level.levelgen.Heightmap;
-          import net.minecraft.world.phys.AABB;
-          import net.minecraft.world.phys.Vec3;
-          import net.minecraftforge.common.MinecraftForge;
-          import net.minecraftforge.event.TickEvent;
-          import net.minecraftforge.event.entity.EntityEvent;
-          import net.minecraftforge.event.entity.living.LivingHurtEvent;
-          import net.minecraftforge.event.entity.living.LivingKnockBackEvent;
-          import net.minecraftforge.eventbus.api.IEventBus;
-          import net.minecraftforge.eventbus.api.SubscribeEvent;
-          import net.minecraftforge.fml.common.Mod;
-          import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-
-          import java.lang.reflect.Field;
-          import java.util.List;
-
-          @Mod(SunshineMod.MODID)
-          public class SunshineMod {
-
-              public static final String MODID = "sunshine";
-
-              public SunshineMod() {
-                  IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
-                  ModItems.init(modBus);
-                  ModNetwork.init();
-                  raiseHealthCap();
-                  MinecraftForge.EVENT_BUS.register(this);
-                  MinecraftForge.EVENT_BUS.register(SunAura.class);
-                  MinecraftForge.EVENT_BUS.register(ModItems.class);
-              }
-
-              private static void raiseHealthCap() {
-                  try {
-                      Field field = RangedAttribute.class.getDeclaredField("maxValue");
-                      field.setAccessible(true);
-                      field.setDouble(Attributes.MAX_HEALTH, 1.0E9D);
-                  } catch (Exception ignored) {
-                  }
-              }
-
-              @SubscribeEvent
-              public void onServerTick(TickEvent.ServerTickEvent event) {
-                  if (event.phase != TickEvent.Phase.END) {
-                      return;
-                  }
-                  MinecraftServer server = event.getServer();
-                  if (server == null) {
-                      return;
-                  }
-                  SunSkills.tick(server);
-                  SunAura.tick(server);
-              }
           }
           EOF
 
           cat > src/main/java/com/example/sunshine/SunPower.java <<'EOF'
           package com.example.sunshine;
-
           import net.minecraft.world.level.Level;
-
           public final class SunPower {
-
               public static final double NOON_COMBAT_CLASS = 114000.0;
-
-              private SunPower() {
-              }
-
+              private SunPower() {}
               public static double intensity(Level level) {
-                  if (level == null) {
-                      return 0.0;
-                  }
+                  if (level == null) return 0.0;
                   return intensityAt(level.getDayTime());
               }
-
               public static double intensityAt(long dayTime) {
                   long t = ((dayTime % 24000L) + 24000L) % 24000L;
                   double height = Math.cos((t - 6000L) / 24000L * Math.PI * 2.0);
                   double value = height >= 0.0 ? Math.pow(height, 1.8) : height * 0.25;
                   return Math.max(-0.25, Math.min(1.0, value));
               }
-
-              public static boolean canUseSkills(double it) {
-                  return it > 0.0;
-              }
-
-              public static boolean isTheOne(double it) {
-                  return it >= 0.95;
-              }
-
-              public static boolean isNight(double it) {
-                  return it < 0.0;
-              }
-
+              public static boolean canUseSkills(double it) { return it > 0.0; }
+              public static boolean isTheOne(double it) { return it >= 0.95; }
+              public static boolean isNight(double it) { return it < 0.0; }
               public static float slashDamage(double it) {
                   double d = Math.max(0.0, it);
                   return 500.0F + 9500.0F * (float) (d * d);
               }
-
               public static float superSlashDamage(double it) {
                   double d = Math.max(0.0, it);
                   return 400.0F + 5600.0F * (float) (d * d);
               }
-
               public static float cruelSunDamage(double it) {
                   double d = Math.max(0.0, it);
                   return 200.0F + 2200.0F * (float) (d * d);
               }
-
               public static double healthAt(double it) {
                   double d = Math.max(0.0, it);
                   double n = Math.min(0.0, it);
                   return 20.0 + Math.pow(d, 2.0) * (NOON_COMBAT_CLASS - 20.0) + n * 16.0;
               }
-
               public static double attackAt(double it) {
                   double d = Math.max(0.0, it);
                   double n = Math.min(0.0, it);
                   return 1.0 + Math.pow(d, 3.0) * 999.0 + n * 1.2;
               }
-
               public static double armorAt(double it) {
                   return Math.pow(Math.max(0.0, it), 2.0) * 30.0;
               }
-
               public static double toughnessAt(double it) {
                   return Math.pow(Math.max(0.0, it), 2.0) * 15.0;
               }
-
               public static float damageReduction(double it) {
-                  if (isTheOne(it)) {
-                      return 0.97F;
-                  }
+                  if (isTheOne(it)) return 0.97F;
                   return (float) (Math.pow(Math.max(0.0, it), 1.5) * 0.95);
               }
-
               public static float bodyScale(double it) {
                   return 1.0F + (float) Math.max(0.0, it) * 0.15F;
               }
-
               public static String bar(double it) {
-                  if (it <= 0.0) {
-                      return "§8████████████████████";
-                  }
+                  if (it <= 0.0) return "§8████████████████████";
                   int filled = (int) Math.round(it * 20);
                   StringBuilder b = new StringBuilder();
-                  for (int i = 0; i < 20; i++) {
-                      b.append(i < filled ? "§e█" : "§8█");
-                  }
+                  for (int i = 0; i < 20; i++) b.append(i < filled ? "§e█" : "§8█");
                   return b.toString();
               }
           }
@@ -383,85 +249,55 @@ jobs:
 
           cat > src/main/java/com/example/sunshine/SunStorage.java <<'EOF'
           package com.example.sunshine;
-
           import com.example.sunshine.item.RhittaItem;
           import net.minecraft.util.Mth;
           import net.minecraft.world.entity.player.Player;
           import net.minecraft.world.item.ItemStack;
-
           public final class SunStorage {
-
               public static final double MAX_SECONDS = 180.0;
               public static final double CHARGE_PER_SECOND = 1.0;
               public static final double MORNING_INTENSITY = 0.5;
-
               private static final String TAG = "SunPower";
-
-              private SunStorage() {
-              }
-
+              private SunStorage() {}
               public static ItemStack findRhitta(Player player) {
                   ItemStack main = player.getMainHandItem();
-                  if (main.getItem() instanceof RhittaItem) {
-                      return main;
-                  }
+                  if (main.getItem() instanceof RhittaItem) return main;
                   ItemStack off = player.getOffhandItem();
-                  if (off.getItem() instanceof RhittaItem) {
-                      return off;
-                  }
+                  if (off.getItem() instanceof RhittaItem) return off;
                   return ItemStack.EMPTY;
               }
-
               public static double getStored(ItemStack stack) {
-                  if (stack.isEmpty() || !stack.hasTag()) {
-                      return 0.0;
-                  }
+                  if (stack.isEmpty() || !stack.hasTag()) return 0.0;
                   return stack.getTag().getDouble(TAG);
               }
-
               public static void setStored(ItemStack stack, double value) {
-                  if (stack.isEmpty()) {
-                      return;
-                  }
+                  if (stack.isEmpty()) return;
                   stack.getOrCreateTag().putDouble(TAG, Mth.clamp(value, 0.0, MAX_SECONDS));
               }
-
               public static boolean isUsingStored(Player player) {
                   return SunPower.intensity(player.level()) <= 0.0
                           && getStored(findRhitta(player)) > 0.0;
               }
-
               public static double effectiveIntensity(Player player) {
                   double it = SunPower.intensity(player.level());
-                  if (it > 0.0) {
-                      return it;
-                  }
+                  if (it > 0.0) return it;
                   ItemStack stack = findRhitta(player);
-                  if (!stack.isEmpty() && getStored(stack) > 0.0) {
-                      return MORNING_INTENSITY;
-                  }
+                  if (!stack.isEmpty() && getStored(stack) > 0.0) return MORNING_INTENSITY;
                   return it;
               }
-
               public static void tick(Player player) {
                   ItemStack stack = findRhitta(player);
-                  if (stack.isEmpty()) {
-                      return;
-                  }
+                  if (stack.isEmpty()) return;
                   double it = SunPower.intensity(player.level());
                   double stored = getStored(stack);
-                  if (it > 0.0) {
-                      setStored(stack, stored + it * CHARGE_PER_SECOND);
-                  } else if (stored > 0.0) {
-                      setStored(stack, stored - 1.0);
-                  }
+                  if (it > 0.0) setStored(stack, stored + it * CHARGE_PER_SECOND);
+                  else if (stored > 0.0) setStored(stack, stored - 1.0);
               }
           }
           EOF
 
           cat > src/main/java/com/example/sunshine/SunAura.java <<'EOF'
           package com.example.sunshine;
-
           import com.example.sunshine.item.GoldenArmorItem;
           import net.minecraft.core.BlockPos;
           import net.minecraft.core.particles.ParticleTypes;
@@ -487,66 +323,38 @@ jobs:
           import net.minecraftforge.event.entity.living.LivingHurtEvent;
           import net.minecraftforge.event.entity.living.LivingKnockBackEvent;
           import net.minecraftforge.eventbus.api.SubscribeEvent;
-
           import java.util.List;
-
           public final class SunAura {
-
               private static final long MAX_TIME_JUMP = 4L;
               private static int tickCounter = 0;
               private static long lastDayTime = -1L;
               private static int lockMessageCooldown = 0;
-
-              private SunAura() {
-              }
-
+              private SunAura() {}
               public static void tick(MinecraftServer server) {
                   enforceNaturalTime(server);
-
                   tickCounter++;
                   boolean refreshStats = tickCounter % 20 == 0;
                   boolean heatTick = tickCounter % 10 == 0;
-                  if (!refreshStats && !heatTick) {
-                      return;
-                  }
-
+                  if (!refreshStats && !heatTick) return;
                   for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                      if (!player.isAlive()) {
-                          continue;
-                      }
-                      if (refreshStats) {
-                          SunStorage.tick(player);
-                      }
+                      if (!player.isAlive()) continue;
+                      if (refreshStats) SunStorage.tick(player);
                       double it = SunStorage.effectiveIntensity(player);
                       if (refreshStats) {
                           refreshAttributes(player, it);
                           applyEffects(player, it);
                       }
-                      if (heatTick) {
-                          heatAura(player, it);}
+                      if (heatTick) heatAura(player, it);
                   }
-                  if (tickCounter >= 20) {
-                      tickCounter = 0;
-                  }
+                  if (tickCounter >= 20) tickCounter = 0;
               }
-
               private static void enforceNaturalTime(MinecraftServer server) {
                   ServerLevel overworld = server.overworld();
-                  if (overworld == null) {
-                      return;
-                  }
-                  if (lockMessageCooldown > 0) {
-                      lockMessageCooldown--;
-                  }
+                  if (overworld == null) return;
+                  if (lockMessageCooldown > 0) lockMessageCooldown--;
                   long now = overworld.getDayTime();
-                  if (lastDayTime < 0L) {
-                      lastDayTime = now;
-                      return;
-                  }
-                  if (SunPower.intensityAt(lastDayTime) <= 0.0) {
-                      lastDayTime = now;
-                      return;
-                  }
+                  if (lastDayTime < 0L) { lastDayTime = now; return; }
+                  if (SunPower.intensityAt(lastDayTime) <= 0.0) { lastDayTime = now; return; }
                   long expected = lastDayTime + 1L;
                   if (Math.abs(now - expected) > MAX_TIME_JUMP) {
                       overworld.setDayTime(expected);
@@ -562,29 +370,19 @@ jobs:
                       lastDayTime = now;
                   }
               }
-
               private static void refreshAttributes(ServerPlayer player, double it) {
                   AttributeInstance health = player.getAttribute(Attributes.MAX_HEALTH);
-                  if (health != null) {
-                      health.setBaseValue(SunPower.healthAt(it));
-                  }
+                  if (health != null) health.setBaseValue(SunPower.healthAt(it));
                   AttributeInstance attack = player.getAttribute(Attributes.ATTACK_DAMAGE);
-                  if (attack != null) {
-                      attack.setBaseValue(SunPower.attackAt(it));
-                  }
+                  if (attack != null) attack.setBaseValue(SunPower.attackAt(it));
                   AttributeInstance armor = player.getAttribute(Attributes.ARMOR);
-                  if (armor != null) {
-                      armor.setBaseValue(SunPower.armorAt(it));
-                  }
+                  if (armor != null) armor.setBaseValue(SunPower.armorAt(it));
                   AttributeInstance tough = player.getAttribute(Attributes.ARMOR_TOUGHNESS);
-                  if (tough != null) {
-                      tough.setBaseValue(SunPower.toughnessAt(it));
-                  }
+                  if (tough != null) tough.setBaseValue(SunPower.toughnessAt(it));
                   if (player.getHealth() > player.getMaxHealth()) {
                       player.setHealth(player.getMaxHealth());
                   }
               }
-
               private static void applyEffects(ServerPlayer player, double it) {
                   boolean fullSet = GoldenArmorItem.hasFullSet(player);
                   boolean theOne = SunPower.isTheOne(it);
@@ -611,11 +409,8 @@ jobs:
                       apply(player, MobEffects.MOVEMENT_SLOWDOWN, 1, 60);
                   }
               }
-
               private static void heatAura(ServerPlayer player, double it) {
-                  if (it < 0.2) {
-                      return;
-                  }
+                  if (it < 0.2) return;
                   ServerLevel level = player.serverLevel();
                   double radius = 4.0 + it * 2.0;
                   float damage = (10.0F + 80.0F * (float) it) * 0.5F;
@@ -635,22 +430,17 @@ jobs:
                               1, 0.0, 0.0, 0.0, 0.02);
                   }
               }
-
               private static void apply(ServerPlayer player, MobEffect effect, int amp, int dur) {
                   if (!player.hasEffect(effect) || player.getEffect(effect).getAmplifier() < amp) {
                       player.addEffect(new MobEffectInstance(effect, dur, amp, false, false));
                   }
               }
-
               private static boolean isCodeKill(DamageSource source) {
                   return source.is(DamageTypes.GENERIC_KILL)
                           || source.is(DamageTypes.FELL_OUT_OF_WORLD);
               }
-
               private static void rescueFromVoid(ServerPlayer player) {
-                  if (player.getY() > player.level().getMinBuildHeight() - 32.0) {
-                      return;
-                  }
+                  if (player.getY() > player.level().getMinBuildHeight() - 32.0) return;
                   ServerLevel level = player.serverLevel();
                   BlockPos column = player.blockPosition();
                   BlockPos top = level.getHeightmapPos(
@@ -661,52 +451,33 @@ jobs:
                   player.displayClientMessage(
                           Component.translatable("message.sunshine.codekill"), true);
               }
-
               @SubscribeEvent
               public static void onLivingHurt(LivingHurtEvent event) {
-                  if (!(event.getEntity() instanceof ServerPlayer player)) {
-                      return;
-                  }
-                  if (player.level().isClientSide) {
-                      return;
-                  }
+                  if (!(event.getEntity() instanceof ServerPlayer player)) return;
+                  if (player.level().isClientSide) return;
                   double it = SunStorage.effectiveIntensity(player);
-                  if (it <= 0.0) {
-                      return;
-                  }
+                  if (it <= 0.0) return;
                   DamageSource source = event.getSource();
                   if (isCodeKill(source)) {
                       event.setCanceled(true);
-                      if (source.is(DamageTypes.FELL_OUT_OF_WORLD)) {
-                          rescueFromVoid(player);
-                      } else {
-                          player.displayClientMessage(
-                                  Component.translatable("message.sunshine.codekill"), true);
-                      }
+                      if (source.is(DamageTypes.FELL_OUT_OF_WORLD)) rescueFromVoid(player);
+                      else player.displayClientMessage(
+                              Component.translatable("message.sunshine.codekill"), true);
                       return;
                   }
                   event.setAmount(event.getAmount() * (1.0F - SunPower.damageReduction(it)));
               }
-
               @SubscribeEvent
               public static void onKnockBack(LivingKnockBackEvent event) {
-                  if (!(event.getEntity() instanceof Player player)) {
-                      return;
-                  }
-                  if (SunStorage.effectiveIntensity(player) > 0.1) {
-                      event.setCanceled(true);
-                  }
+                  if (!(event.getEntity() instanceof Player player)) return;
+                  if (SunStorage.effectiveIntensity(player) > 0.1) event.setCanceled(true);
               }
-
               @SubscribeEvent
+              @SuppressWarnings("removal")
               public static void onEntitySize(EntityEvent.Size event) {
-                  if (!(event.getEntity() instanceof Player player)) {
-                      return;
-                  }
+                  if (!(event.getEntity() instanceof Player player)) return;
                   double it = SunStorage.effectiveIntensity(player);
-                  if (it <= 0.0) {
-                      return;
-                  }
+                  if (it <= 0.0) return;
                   float scale = SunPower.bodyScale(it);
                   event.setNewSize(EntityDimensions.scalable(
                           event.getNewSize().width * scale,
@@ -716,9 +487,53 @@ jobs:
           }
           EOF
 
+          cat > src/main/java/com/example/sunshine/SunshineMod.java <<'EOF'
+          package com.example.sunshine;
+          import com.example.sunshine.item.ModItems;
+          import com.example.sunshine.network.ModNetwork;
+          import net.minecraft.server.MinecraftServer;
+          import net.minecraft.world.entity.ai.attributes.Attributes;
+          import net.minecraft.world.entity.ai.attributes.RangedAttribute;
+          import net.minecraftforge.common.MinecraftForge;
+          import net.minecraftforge.event.TickEvent;
+          import net.minecraftforge.eventbus.api.IEventBus;
+          import net.minecraftforge.eventbus.api.SubscribeEvent;
+          import net.minecraftforge.fml.common.Mod;
+          import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+          import java.lang.reflect.Field;
+          @Mod(SunshineMod.MODID)
+          public class SunshineMod {
+              public static final String MODID = "sunshine";
+              public SunshineMod() {
+                  IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+                  ModItems.init(modBus);
+                  ModNetwork.init();
+                  raiseHealthCap();
+                  MinecraftForge.EVENT_BUS.register(this);
+                  MinecraftForge.EVENT_BUS.register(SunAura.class);
+                  MinecraftForge.EVENT_BUS.register(ModItems.class);
+              }
+              private static void raiseHealthCap() {
+                  try {
+                      Field field = RangedAttribute.class.getDeclaredField("maxValue");
+                      field.setAccessible(true);
+                      field.setDouble(Attributes.MAX_HEALTH, 1.0E9D);
+                  } catch (Exception ignored) {
+                  }
+              }
+              @SubscribeEvent
+              public void onServerTick(TickEvent.ServerTickEvent event) {
+                  if (event.phase != TickEvent.Phase.END) return;
+                  MinecraftServer server = event.getServer();
+                  if (server == null) return;
+                  SunSkills.tick(server);
+                  SunAura.tick(server);
+              }
+          }
+          EOF
+
           cat > src/main/java/com/example/sunshine/SunSkills.java <<'EOF'
           package com.example.sunshine;
-
           import com.example.sunshine.network.ModNetwork;
           import com.example.sunshine.network.SunEffectPacket;
           import net.minecraft.core.BlockPos;
@@ -735,7 +550,6 @@ jobs:
           import net.minecraft.world.level.block.state.BlockState;
           import net.minecraft.world.phys.AABB;
           import net.minecraft.world.phys.Vec3;
-
           import java.util.ArrayList;
           import java.util.HashMap;
           import java.util.HashSet;
@@ -744,9 +558,7 @@ jobs:
           import java.util.Map;
           import java.util.Set;
           import java.util.UUID;
-
           public final class SunSkills {
-
               public static final int SLASH = 0;
               public static final int SUPER_SLASH = 2;
               public static final int SLASH_COOLDOWN = 10;
@@ -759,31 +571,22 @@ jobs:
               public static final int MAX_CHARGE_TICKS = 60;
               public static final double CARRY_SPEED = 0.8;
               public static final int MAX_CARRY_TICKS = 12;
-
               private static final Map<UUID, int[]> COOLDOWNS = new HashMap<>();
               private static final Map<UUID, Long> CHARGING = new HashMap<>();
               private static final List<Slash> SLASHES = new ArrayList<>();
               private static final List<MiniSun> SUNS = new ArrayList<>();
-
-              private SunSkills() {
-              }
-
+              private SunSkills() {}
               public static void tick(MinecraftServer server) {
-                  if (server == null) {
-                      return;
-                  }
+                  if (server == null) return;
                   long now = server.overworld().getGameTime();
                   for (int[] timers : COOLDOWNS.values()) {
                       for (int i = 0; i < timers.length; i++) {
-                          if (timers[i] > 0) {
-                              timers[i]--;
-                          }
+                          if (timers[i] > 0) timers[i]--;
                       }
                   }
                   tickSlashes(now);
                   tickSuns(now);
               }
-
               private static boolean checkSun(ServerPlayer player) {
                   if (!SunPower.canUseSkills(SunStorage.effectiveIntensity(player))) {
                       player.displayClientMessage(
@@ -792,45 +595,29 @@ jobs:
                   }
                   return true;
               }
-
               public static void useSlash(ServerPlayer player) {
-                  if (!checkSun(player)) {
-                      return;
-                  }
-                  UUID uuid = player.getUUID();
-                  int[] timers = COOLDOWNS.computeIfAbsent(uuid, k -> new int[3]);
-                  if (timers[0] > 0) {
-                      return;
-                  }
+                  if (!checkSun(player)) return;
+                  int[] timers = COOLDOWNS.computeIfAbsent(player.getUUID(), k -> new int[3]);
+                  if (timers[0] > 0) return;
                   timers[0] = SLASH_COOLDOWN;
-
                   ServerLevel level = player.serverLevel();
                   Vec3 dir = player.getLookAngle().normalize();
                   Vec3 origin = player.getEyePosition().add(dir.scale(0.5));
                   long now = level.getGameTime();
                   float damage = SunPower.slashDamage(SunStorage.effectiveIntensity(player));
-
                   SLASHES.add(new Slash(level, origin, dir, now, player.getUUID(), damage,
                           new HashSet<>()));
                   ModNetwork.sendToAll(level, new SunEffectPacket(
                           SunEffectPacket.SLASH, origin, dir, Vec3.ZERO, now, SLASH_LIFE, 1.0F));
               }
-
               public static void useSuperSlash(ServerPlayer player) {
-                  if (!checkSun(player)) {
-                      return;
-                  }
-                  UUID uuid = player.getUUID();
-                  int[] timers = COOLDOWNS.computeIfAbsent(uuid, k -> new int[3]);
-                  if (timers[1] > 0) {
-                      return;
-                  }
+                  if (!checkSun(player)) return;
+                  int[] timers = COOLDOWNS.computeIfAbsent(player.getUUID(), k -> new int[3]);
+                  if (timers[1] > 0) return;
                   timers[1] = SUPER_SLASH_COOLDOWN;
-
                   ServerLevel level = player.serverLevel();
                   long now = level.getGameTime();
                   float damage = SunPower.superSlashDamage(SunStorage.effectiveIntensity(player));
-
                   AABB box = player.getBoundingBox().inflate(8.0, 4.0, 8.0);
                   for (Entity entity : level.getEntities(player, box,
                           e -> e instanceof LivingEntity living && living.isAlive())) {
@@ -842,7 +629,6 @@ jobs:
                       living.setDeltaMovement(living.getDeltaMovement().add(push));
                       living.hurtMarked = true;
                   }
-
                   level.playSound(null, player.getX(), player.getY(), player.getZ(),
                           SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 6.0F, 0.7F);
                   level.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
@@ -851,97 +637,63 @@ jobs:
                   level.sendParticles(ParticleTypes.FLAME,
                           player.getX(), player.getY() + 1.0, player.getZ(),
                           120, 4.0, 2.0, 4.0, 0.4);
-
                   ModNetwork.sendToAll(level, new SunEffectPacket(
                           SunEffectPacket.SUPER_SLASH, player.position(), Vec3.ZERO, Vec3.ZERO,
                           now, 30, 8.0F));
               }
-
               public static void startCharge(ServerPlayer player) {
-                  if (!checkSun(player)) {
-                      return;
-                  }
+                  if (!checkSun(player)) return;
                   CHARGING.put(player.getUUID(), player.serverLevel().getGameTime());
               }
-
               public static void releaseCharge(ServerPlayer player) {
                   Long start = CHARGING.remove(player.getUUID());
-                  if (start == null) {
-                      return;
-                  }
-                  if (!checkSun(player)) {
-                      return;
-                  }
+                  if (start == null) return;
+                  if (!checkSun(player)) return;
                   long held = player.serverLevel().getGameTime() - start;
                   throwCruelSun(player, Math.min(1.0, held / (double) MAX_CHARGE_TICKS));
               }
-
               private static void throwCruelSun(ServerPlayer player, double charge) {
                   ServerLevel level = player.serverLevel();
                   Vec3 dir = player.getLookAngle().normalize();
                   Vec3 origin = player.getEyePosition().add(dir.scale(0.5));
                   long now = level.getGameTime();
                   double it = SunStorage.effectiveIntensity(player);
-
                   float radius = (float) (0.8 + charge * 2.5);
                   float damage = SunPower.cruelSunDamage(it) * (1.0F + (float) charge * 2.0F);
-
                   SUNS.add(new MiniSun(level, origin, dir, now, player.getUUID(), radius, damage));
                   ModNetwork.sendToAll(level, new SunEffectPacket(
                           SunEffectPacket.SUN, origin, dir, Vec3.ZERO, now, SUN_LIFE, radius));
               }
-
               private static void tickSlashes(long now) {
-                  if (SLASHES.isEmpty()) {
-                      return;
-                  }
+                  if (SLASHES.isEmpty()) return;
                   Iterator<Slash> iterator = SLASHES.iterator();
                   while (iterator.hasNext()) {
                       Slash slash = iterator.next();
                       long age = now - slash.start;
-                      if (age >= SLASH_LIFE) {
-                          iterator.remove();
-                          continue;
-                      }
+                      if (age >= SLASH_LIFE) { iterator.remove(); continue; }
                       Vec3 from = slash.origin.add(slash.dir.scale(SLASH_SPEED * age));
                       Vec3 to = slash.origin.add(slash.dir.scale(SLASH_SPEED * (age + 1)));
                       AABB box = new AABB(from, to).inflate(SLASH_RANGE);
-
                       for (Entity entity : slash.level.getEntities((Entity) null, box,
                               e -> e instanceof LivingEntity living && living.isAlive())) {
-                          if (slash.hit.contains(entity.getId())) {
-                              continue;
-                          }
-                          if (entity.getUUID().equals(slash.shooter)) {
-                              continue;
-                          }
+                          if (slash.hit.contains(entity.getId())) continue;
+                          if (entity.getUUID().equals(slash.shooter)) continue;
                           slash.hit.add(entity.getId());
                           hurt((LivingEntity) entity, slash.damage);
                           ((LivingEntity) entity).setSecondsOnFire(6);
                       }
                   }
               }
-
               private static void tickSuns(long now) {
-                  if (SUNS.isEmpty()) {
-                      return;
-                  }
+                  if (SUNS.isEmpty()) return;
                   Iterator<MiniSun> iterator = SUNS.iterator();
                   while (iterator.hasNext()) {
                       MiniSun sun = iterator.next();
-                      if (sun.carried != null) {
-                          tickCarried(sun, iterator);
-                          continue;
-                      }
+                      if (sun.carried != null) { tickCarried(sun, iterator); continue; }
                       long age = now - sun.start;
                       Vec3 next = sun.pos.add(sun.dir.scale(SUN_SPEED));
                       sun.pos = next;
-
-                      if (age >= SUN_LIFE) {
-                          explode(sun);
-                          iterator.remove();
-                          continue;
-                      }
+                      if (age >= SUN_LIFE) { explode(sun); iterator.remove(); continue; }
                       BlockPos bp = BlockPos.containing(next);
                       if (!sun.level.getBlockState(bp).isAir()) {
                           explode(sun);
@@ -963,44 +715,33 @@ jobs:
                       }
                   }
               }
-
               private static void tickCarried(MiniSun sun, Iterator<MiniSun> iterator) {
-                  if (!sun.carried.isAlive()) {
-                      explode(sun);
-                      iterator.remove();
-                      return;
-                  }
+                  if (!sun.carried.isAlive()) { explode(sun); iterator.remove(); return; }
                   sun.carryTicks++;
                   Vec3 move = sun.dir.scale(CARRY_SPEED);
                   sun.pos = sun.pos.add(move);
                   BlockPos bp = BlockPos.containing(sun.pos);
                   boolean blocked = !sun.level.getBlockState(bp).isAir();
-
                   sun.carried.setPos(sun.pos.x, sun.pos.y, sun.pos.z);
                   sun.carried.setDeltaMovement(move);
                   sun.carried.hurtMarked = true;
                   sun.carried.fallDistance = 0.0F;
-
                   if (blocked || sun.carryTicks >= MAX_CARRY_TICKS) {
                       explode(sun);
                       iterator.remove();
                   }
               }
-
               private static void explode(MiniSun sun) {
                   Vec3 pos = sun.pos;
                   ServerLevel level = sun.level;
                   breakBlocks(level, pos, sun.radius * 0.9);
-
                   AABB box = new AABB(pos.x - sun.radius, pos.y - sun.radius, pos.z - sun.radius,
                           pos.x + sun.radius, pos.y + sun.radius, pos.z + sun.radius);
                   for (Entity entity : level.getEntities((Entity) null, box,
                           e -> e instanceof LivingEntity)) {
                       LivingEntity living = (LivingEntity) entity;
                       double dist = living.position().distanceTo(pos);
-                      if (dist > sun.radius) {
-                          continue;
-                      }
+                      if (dist > sun.radius) continue;
                       float factor = 1.0F - (float) (dist / sun.radius);
                       hurt(living, sun.damage * Math.max(0.3F, factor));
                       living.setSecondsOnFire(8);
@@ -1009,19 +750,16 @@ jobs:
                       living.setDeltaMovement(living.getDeltaMovement().add(push));
                       living.hurtMarked = true;
                   }
-
                   level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.GENERIC_EXPLODE,
                           SoundSource.BLOCKS, 6.0F, 0.8F);
                   level.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
                           pos.x, pos.y, pos.z, 2, 0, 0, 0, 0);
                   level.sendParticles(ParticleTypes.FLAME, pos.x, pos.y, pos.z, 100,
                           sun.radius * 0.7, sun.radius * 0.7, sun.radius * 0.7, 0.4);
-
                   ModNetwork.sendToAll(level, new SunEffectPacket(
                           SunEffectPacket.EXPLOSION, pos, Vec3.ZERO, Vec3.ZERO,
                           level.getGameTime(), 25, sun.radius));
               }
-
               private static void breakBlocks(ServerLevel level, Vec3 center, double radius) {
                   int range = (int) Math.ceil(radius);
                   BlockPos base = BlockPos.containing(center);
@@ -1029,46 +767,31 @@ jobs:
                   for (int dx = -range; dx <= range; dx++) {
                       for (int dy = -range; dy <= range; dy++) {
                           for (int dz = -range; dz <= range; dz++) {
-                              if (dx * dx + dy * dy + dz * dz > r2) {
-                                  continue;
-                              }
+                              if (dx * dx + dy * dy + dz * dz > r2) continue;
                               BlockPos pos = base.offset(dx, dy, dz);
                               BlockState state = level.getBlockState(pos);
-                              if (state.isAir()) {
-                                  continue;
-                              }
-                              if (state.getDestroySpeed(level, pos) < 0) {
-                                  continue;
-                              }
+                              if (state.isAir()) continue;
+                              if (state.getDestroySpeed(level, pos) < 0) continue;
                               level.destroyBlock(pos, false);
                           }
                       }
                   }
               }
-
               public static void hurt(LivingEntity living, float amount) {
                   DamageSource source = living.damageSources().magic();
-                  if (living.isInvulnerableTo(source)) {
-                      return;
-                  }
+                  if (living.isInvulnerableTo(source)) return;
                   float before = living.getHealth();
                   living.hurt(source, amount);
-                  if (!living.isAlive()) {
-                      return;
-                  }
+                  if (!living.isAlive()) return;
                   float expected = Math.max(0.0F, before - amount);
                   if (living.getHealth() - expected > 1.0E-3F) {
                       living.setHealth(expected);
-                      if (expected <= 0.0F) {
-                          living.die(source);
-                      }
+                      if (expected <= 0.0F) living.die(source);
                   }
               }
-
               public record Slash(ServerLevel level, Vec3 origin, Vec3 dir, long start,
                                   UUID shooter, float damage, Set<Integer> hit) {
               }
-
               public static final class MiniSun {
                   public final ServerLevel level;
                   public final Vec3 dir;
@@ -1079,7 +802,6 @@ jobs:
                   public Vec3 pos;
                   public LivingEntity carried;
                   public int carryTicks;
-
                   public MiniSun(ServerLevel level, Vec3 pos, Vec3 dir, long start,
                                  UUID shooter, float radius, float damage) {
                       this.level = level;
@@ -1094,90 +816,20 @@ jobs:
           }
           EOF
 
-          cat > src/main/java/com/example/sunshine/item/ModItems.java <<'EOF'
-          package com.example.sunshine.item;
-
-          import com.example.sunshine.SunshineMod;
-          import net.minecraft.world.item.ArmorItem;
-          import net.minecraft.world.item.CreativeModeTabs;
-          import net.minecraft.world.item.Item;
-          import net.minecraft.world.item.Tiers;
-          import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
-          import net.minecraftforge.eventbus.api.IEventBus;
-          import net.minecraftforge.eventbus.api.SubscribeEvent;
-          import net.minecraftforge.registries.DeferredRegister;
-          import net.minecraftforge.registries.ForgeRegistries;
-          import net.minecraftforge.registries.RegistryObject;
-
-          public final class ModItems {
-
-              public static final DeferredRegister<Item> ITEMS =
-                      DeferredRegister.create(ForgeRegistries.ITEMS, SunshineMod.MODID);
-
-              public static final RegistryObject<Item> RHITTA = ITEMS.register("rhitta",
-                      () -> new RhittaItem(Tiers.IRON, 9.0F, -3.2F,
-                              new Item.Properties().stacksTo(1).fireResistant()));
-
-              public static final RegistryObject<Item> GOLDEN_HELMET = ITEMS.register("golden_helmet",
-                      () -> new GoldenArmorItem(ModArmorMaterial.GOLDEN_SUN,
-                              ArmorItem.Type.HELMET, new Item.Properties().fireResistant()));
-
-              public static final RegistryObject<Item> GOLDEN_CHESTPLATE =
-                      ITEMS.register("golden_chestplate",
-                              () -> new GoldenArmorItem(ModArmorMaterial.GOLDEN_SUN,
-                                      ArmorItem.Type.CHESTPLATE,
-                                      new Item.Properties().fireResistant()));
-
-              public static final RegistryObject<Item> GOLDEN_LEGGINGS =
-                      ITEMS.register("golden_leggings",
-                              () -> new GoldenArmorItem(ModArmorMaterial.GOLDEN_SUN,
-                                      ArmorItem.Type.LEGGINGS,
-                                      new Item.Properties().fireResistant()));
-
-              public static final RegistryObject<Item> GOLDEN_BOOTS = ITEMS.register("golden_boots",
-                      () -> new GoldenArmorItem(ModArmorMaterial.GOLDEN_SUN,
-                              ArmorItem.Type.BOOTS, new Item.Properties().fireResistant()));
-
-              private ModItems() {
-              }
-
-              public static void init(IEventBus bus) {
-                  ITEMS.register(bus);
-              }
-
-              @SubscribeEvent
-              public static void onBuildCreativeTab(BuildCreativeModeTabContentsEvent event) {
-                  if (event.getTabKey() != CreativeModeTabs.COMBAT) {
-                      return;
-                  }
-                  event.accept(RHITTA);
-                  event.accept(GOLDEN_HELMET);
-                  event.accept(GOLDEN_CHESTPLATE);
-                  event.accept(GOLDEN_LEGGINGS);
-                  event.accept(GOLDEN_BOOTS);
-              }
-          }
-          EOF
-
           cat > src/main/java/com/example/sunshine/item/ModArmorMaterial.java <<'EOF'
           package com.example.sunshine.item;
-
           import net.minecraft.sounds.SoundEvent;
           import net.minecraft.sounds.SoundEvents;
+          import net.minecraft.world.item.ArmorItem;
           import net.minecraft.world.item.ArmorMaterial;
           import net.minecraft.world.item.Items;
           import net.minecraft.world.item.crafting.Ingredient;
-
           import java.util.function.Supplier;
-
           public enum ModArmorMaterial implements ArmorMaterial {
-
               GOLDEN_SUN("gold", 40, new int[]{4, 7, 9, 4}, 25,
                       SoundEvents.ARMOR_EQUIP_GOLD, 3.0F, 0.15F,
                       () -> Ingredient.of(Items.GOLD_INGOT));
-
               private static final int[] BASE_DURABILITY = {13, 15, 16, 11};
-
               private final String name;
               private final int durabilityMultiplier;
               private final int[] protection;
@@ -1186,7 +838,6 @@ jobs:
               private final float toughness;
               private final float knockbackResistance;
               private final Supplier<Ingredient> repairIngredient;
-
               ModArmorMaterial(String name, int durabilityMultiplier, int[] protection,
                                int enchantability, SoundEvent equipSound,
                                float toughness, float knockbackResistance,
@@ -1200,42 +851,34 @@ jobs:
                   this.knockbackResistance = knockbackResistance;
                   this.repairIngredient = repairIngredient;
               }
-
               @Override
-              public int getDurabilityForType(Type type) {
+              public int getDurabilityForType(ArmorItem.Type type) {
                   return BASE_DURABILITY[type.getSlot().getIndex()] * durabilityMultiplier;
               }
-
               @Override
-              public int getDefenseForType(Type type) {
+              public int getDefenseForType(ArmorItem.Type type) {
                   return protection[type.getSlot().getIndex()];
               }
-
               @Override
               public int getEnchantmentValue() {
                   return enchantability;
               }
-
               @Override
               public SoundEvent getEquipSound() {
                   return equipSound;
               }
-
               @Override
               public Ingredient getRepairIngredient() {
                   return repairIngredient.get();
               }
-
               @Override
               public String getName() {
                   return name;
               }
-
               @Override
               public float getToughness() {
                   return toughness;
               }
-
               @Override
               public float getKnockbackResistance() {
                   return knockbackResistance;
@@ -1245,7 +888,6 @@ jobs:
 
           cat > src/main/java/com/example/sunshine/item/GoldenArmorItem.java <<'EOF'
           package com.example.sunshine.item;
-
           import com.example.sunshine.SunStorage;
           import net.minecraft.world.effect.MobEffectInstance;
           import net.minecraft.world.effect.MobEffects;
@@ -1255,22 +897,16 @@ jobs:
           import net.minecraft.world.item.ArmorMaterial;
           import net.minecraft.world.item.ItemStack;
           import net.minecraft.world.level.Level;
-
           public class GoldenArmorItem extends ArmorItem {
-
               public GoldenArmorItem(ArmorMaterial material, Type type, Properties properties) {
                   super(material, type, properties);
               }
-
               @Override
+              @SuppressWarnings("removal")
               public void onArmorTick(ItemStack stack, Level level, Player player) {
-                  if (level.isClientSide) {
-                      return;
-                  }
+                  if (level.isClientSide) return;
                   double it = SunStorage.effectiveIntensity(player);
-                  if (it <= 0.1) {
-                      return;
-                  }
+                  if (it <= 0.1) return;
                   player.addEffect(new MobEffectInstance(
                           MobEffects.FIRE_RESISTANCE, 40, 0, false, false));
                   if (hasFullSet(player)) {
@@ -1281,7 +917,6 @@ jobs:
                               MobEffects.REGENERATION, 40, it >= 0.6 ? 1 : 0, false, false));
                   }
               }
-
               public static boolean hasFullSet(Player player) {
                   return player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof GoldenArmorItem
                           && player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof GoldenArmorItem
@@ -1293,7 +928,6 @@ jobs:
 
           cat > src/main/java/com/example/sunshine/item/RhittaItem.java <<'EOF'
           package com.example.sunshine.item;
-
           import com.example.sunshine.SunPower;
           import com.example.sunshine.SunStorage;
           import net.minecraft.ChatFormatting;
@@ -1309,15 +943,11 @@ jobs:
           import net.minecraft.world.item.Tier;
           import net.minecraft.world.item.TooltipFlag;
           import net.minecraft.world.level.Level;
-
           import java.util.List;
-
           public class RhittaItem extends AxeItem {
-
               public RhittaItem(Tier tier, float attackDamage, float attackSpeed, Properties properties) {
                   super(tier, attackDamage, attackSpeed, properties);
               }
-
               @Override
               public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
                   double it = attacker instanceof Player player
@@ -1330,13 +960,10 @@ jobs:
                   target.setSecondsOnFire(8);
                   return super.hurtEnemy(stack, target, attacker);
               }
-
               @Override
               public void inventoryTick(ItemStack stack, Level level, Entity entity,
                                         int slot, boolean selected) {
-                  if (level.isClientSide || !(entity instanceof ServerPlayer player) || !selected) {
-                      return;
-                  }
+                  if (level.isClientSide || !(entity instanceof ServerPlayer player) || !selected) return;
                   if (!SunPower.canUseSkills(SunStorage.effectiveIntensity(player))) {
                       player.addEffect(new MobEffectInstance(
                               MobEffects.DIG_SLOWDOWN, 40, 2, false, false));
@@ -1344,7 +971,6 @@ jobs:
                               MobEffects.MOVEMENT_SLOWDOWN, 40, 1, false, false));
                   }
               }
-
               @Override
               public void appendHoverText(ItemStack stack, Level level,
                                           List<Component> tooltip, TooltipFlag flag) {
@@ -1359,9 +985,59 @@ jobs:
           }
           EOF
 
+          cat > src/main/java/com/example/sunshine/item/ModItems.java <<'EOF'
+          package com.example.sunshine.item;
+          import com.example.sunshine.SunshineMod;
+          import net.minecraft.world.item.ArmorItem;
+          import net.minecraft.world.item.CreativeModeTabs;
+          import net.minecraft.world.item.Item;
+          import net.minecraft.world.item.Tiers;
+          import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
+          import net.minecraftforge.eventbus.api.IEventBus;
+          import net.minecraftforge.eventbus.api.SubscribeEvent;
+          import net.minecraftforge.registries.DeferredRegister;
+          import net.minecraftforge.registries.ForgeRegistries;
+          import net.minecraftforge.registries.RegistryObject;
+          public final class ModItems {
+              public static final DeferredRegister<Item> ITEMS =
+                      DeferredRegister.create(ForgeRegistries.ITEMS, SunshineMod.MODID);
+              public static final RegistryObject<Item> RHITTA = ITEMS.register("rhitta",
+                      () -> new RhittaItem(Tiers.IRON, 9.0F, -3.2F,
+                              new Item.Properties().stacksTo(1).fireResistant()));
+              public static final RegistryObject<Item> GOLDEN_HELMET = ITEMS.register("golden_helmet",
+                      () -> new GoldenArmorItem(ModArmorMaterial.GOLDEN_SUN,
+                              ArmorItem.Type.HELMET, new Item.Properties().fireResistant()));
+              public static final RegistryObject<Item> GOLDEN_CHESTPLATE =
+                      ITEMS.register("golden_chestplate",
+                              () -> new GoldenArmorItem(ModArmorMaterial.GOLDEN_SUN,
+                                      ArmorItem.Type.CHESTPLATE,
+                                      new Item.Properties().fireResistant()));
+              public static final RegistryObject<Item> GOLDEN_LEGGINGS =
+                      ITEMS.register("golden_leggings",
+                              () -> new GoldenArmorItem(ModArmorMaterial.GOLDEN_SUN,
+                                      ArmorItem.Type.LEGGINGS,
+                                      new Item.Properties().fireResistant()));
+              public static final RegistryObject<Item> GOLDEN_BOOTS = ITEMS.register("golden_boots",
+                      () -> new GoldenArmorItem(ModArmorMaterial.GOLDEN_SUN,
+                              ArmorItem.Type.BOOTS, new Item.Properties().fireResistant()));
+              private ModItems() {}
+              public static void init(IEventBus bus) {
+                  ITEMS.register(bus);
+              }
+              @SubscribeEvent
+              public static void onBuildCreativeTab(BuildCreativeModeTabContentsEvent event) {
+                  if (event.getTabKey() != CreativeModeTabs.COMBAT) return;
+                  event.accept(RHITTA);
+                  event.accept(GOLDEN_HELMET);
+                  event.accept(GOLDEN_CHESTPLATE);
+                  event.accept(GOLDEN_LEGGINGS);
+                  event.accept(GOLDEN_BOOTS);
+              }
+          }
+          EOF
+
           cat > src/main/java/com/example/sunshine/network/ModNetwork.java <<'EOF'
           package com.example.sunshine.network;
-
           import com.example.sunshine.SunshineMod;
           import net.minecraft.resources.ResourceLocation;
           import net.minecraft.server.level.ServerLevel;
@@ -1369,20 +1045,12 @@ jobs:
           import net.minecraftforge.network.NetworkRegistry;
           import net.minecraftforge.network.PacketDistributor;
           import net.minecraftforge.network.simple.SimpleChannel;
-
           public final class ModNetwork {
-
               private static final String VERSION = "6";
-
               public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
                       new ResourceLocation(SunshineMod.MODID, "main"),
-                      () -> VERSION,
-                      VERSION::equals,
-                      VERSION::equals);
-
-              private ModNetwork() {
-              }
-
+                      () -> VERSION, VERSION::equals, VERSION::equals);
+              private ModNetwork() {}
               public static void init() {
                   int id = 0;
                   CHANNEL.registerMessage(id++, SkillPacket.class,
@@ -1392,11 +1060,8 @@ jobs:
                   CHANNEL.registerMessage(id++, SunEffectPacket.class,
                           SunEffectPacket::encode, SunEffectPacket::decode, SunEffectPacket::handle);
               }
-
               public static void sendToAll(ServerLevel level, Object message) {
-                  if (level.getServer() == null) {
-                      return;
-                  }
+                  if (level.getServer() == null) return;
                   for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
                       CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), message);
                   }
@@ -1406,36 +1071,25 @@ jobs:
 
           cat > src/main/java/com/example/sunshine/network/SkillPacket.java <<'EOF'
           package com.example.sunshine.network;
-
           import com.example.sunshine.SunSkills;
           import net.minecraft.network.FriendlyByteBuf;
           import net.minecraft.server.level.ServerPlayer;
           import net.minecraftforge.network.NetworkEvent;
-
           import java.util.function.Supplier;
-
           public record SkillPacket(int skill) {
-
               public static void encode(SkillPacket msg, FriendlyByteBuf buf) {
                   buf.writeVarInt(msg.skill);
               }
-
               public static SkillPacket decode(FriendlyByteBuf buf) {
                   return new SkillPacket(buf.readVarInt());
               }
-
               public static void handle(SkillPacket msg, Supplier<NetworkEvent.Context> ctx) {
                   NetworkEvent.Context context = ctx.get();
                   context.enqueueWork(() -> {
                       ServerPlayer player = context.getSender();
-                      if (player == null) {
-                          return;
-                      }
-                      if (msg.skill == SunSkills.SLASH) {
-                          SunSkills.useSlash(player);
-                      } else if (msg.skill == SunSkills.SUPER_SLASH) {
-                          SunSkills.useSuperSlash(player);
-                      }
+                      if (player == null) return;
+                      if (msg.skill == SunSkills.SLASH) SunSkills.useSlash(player);
+                      else if (msg.skill == SunSkills.SUPER_SLASH) SunSkills.useSuperSlash(player);
                   });
                   context.setPacketHandled(true);
               }
@@ -1444,36 +1098,25 @@ jobs:
 
           cat > src/main/java/com/example/sunshine/network/ChargePacket.java <<'EOF'
           package com.example.sunshine.network;
-
           import com.example.sunshine.SunSkills;
           import net.minecraft.network.FriendlyByteBuf;
           import net.minecraft.server.level.ServerPlayer;
           import net.minecraftforge.network.NetworkEvent;
-
           import java.util.function.Supplier;
-
           public record ChargePacket(boolean release) {
-
               public static void encode(ChargePacket msg, FriendlyByteBuf buf) {
                   buf.writeBoolean(msg.release);
               }
-
               public static ChargePacket decode(FriendlyByteBuf buf) {
                   return new ChargePacket(buf.readBoolean());
               }
-
               public static void handle(ChargePacket msg, Supplier<NetworkEvent.Context> ctx) {
                   NetworkEvent.Context context = ctx.get();
                   context.enqueueWork(() -> {
                       ServerPlayer player = context.getSender();
-                      if (player == null) {
-                          return;
-                      }
-                      if (msg.release) {
-                          SunSkills.releaseCharge(player);
-                      } else {
-                          SunSkills.startCharge(player);
-                      }
+                      if (player == null) return;
+                      if (msg.release) SunSkills.releaseCharge(player);
+                      else SunSkills.startCharge(player);
                   });
                   context.setPacketHandled(true);
               }
@@ -1482,25 +1125,20 @@ jobs:
 
           cat > src/main/java/com/example/sunshine/network/SunEffectPacket.java <<'EOF'
           package com.example.sunshine.network;
-
-          import com.example.sunshine.client.ClientEffects;
           import com.example.sunshine.SunEffect;
+          import com.example.sunshine.client.ClientEffects;
           import net.minecraft.network.FriendlyByteBuf;
           import net.minecraft.world.phys.Vec3;
           import net.minecraftforge.api.distmarker.Dist;
           import net.minecraftforge.fml.DistExecutor;
           import net.minecraftforge.network.NetworkEvent;
-
           import java.util.function.Supplier;
-
           public record SunEffectPacket(int type, Vec3 a, Vec3 b, Vec3 c,
                                         long start, long duration, float size) {
-
               public static final int SLASH = 0;
               public static final int SUN = 1;
               public static final int SUPER_SLASH = 2;
               public static final int EXPLOSION = 3;
-
               public static void encode(SunEffectPacket msg, FriendlyByteBuf buf) {
                   buf.writeVarInt(msg.type);
                   writeVec(buf, msg.a);
@@ -1510,30 +1148,23 @@ jobs:
                   buf.writeLong(msg.duration);
                   buf.writeFloat(msg.size);
               }
-
               public static SunEffectPacket decode(FriendlyByteBuf buf) {
-                  return new SunEffectPacket(
-                          buf.readVarInt(),
-                          readVec(buf), readVec(buf), readVec(buf),
+                  return new SunEffectPacket(buf.readVarInt(), readVec(buf), readVec(buf), readVec(buf),
                           buf.readLong(), buf.readLong(), buf.readFloat());
               }
-
               private static void writeVec(FriendlyByteBuf buf, Vec3 vec) {
                   buf.writeDouble(vec.x);
                   buf.writeDouble(vec.y);
                   buf.writeDouble(vec.z);
               }
-
               private static Vec3 readVec(FriendlyByteBuf buf) {
                   return new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble());
               }
-
               public static void handle(SunEffectPacket msg, Supplier<NetworkEvent.Context> ctx) {
                   NetworkEvent.Context context = ctx.get();
                   context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                          () -> () -> ClientEffects.add(new SunEffect(
-                                  msg.type(), msg.a(), msg.b(), msg.c(),
-                                  msg.start(), msg.duration(), msg.size()))));
+                          () -> () -> ClientEffects.add(new SunEffect(msg.type(), msg.a(), msg.b(),
+                                  msg.c(), msg.start(), msg.duration(), msg.size()))));
                   context.setPacketHandled(true);
               }
           }
@@ -1541,52 +1172,30 @@ jobs:
 
           cat > src/main/java/com/example/sunshine/client/ClientEffects.java <<'EOF'
           package com.example.sunshine.client;
-
           import com.example.sunshine.SunEffect;
-
           import java.util.ArrayList;
           import java.util.List;
-
           public final class ClientEffects {
-
               private static final List<SunEffect> EFFECTS = new ArrayList<>();
-
-              private ClientEffects() {
-              }
-
-              public static void add(SunEffect effect) {
-                  EFFECTS.add(effect);
-              }
-
-              public static List<SunEffect> get() {
-                  return EFFECTS;
-              }
-
-              public static void clear() {
-                  EFFECTS.clear();
-              }
+              private ClientEffects() {}
+              public static void add(SunEffect effect) { EFFECTS.add(effect); }
+              public static List<SunEffect> get() { return EFFECTS; }
+              public static void clear() { EFFECTS.clear(); }
           }
           EOF
 
           cat > src/main/java/com/example/sunshine/client/ModKeys.java <<'EOF'
           package com.example.sunshine.client;
-
           import com.mojang.blaze3d.platform.InputConstants;
           import net.minecraft.client.KeyMapping;
           import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
           import org.lwjgl.glfw.GLFW;
-
           public final class ModKeys {
-
               public static final String CATEGORY = "key.categories.sunshine";
-
               public static KeyMapping SLASH;
               public static KeyMapping SUN;
               public static KeyMapping SUPER_SLASH;
-
-              private ModKeys() {
-              }
-
+              private ModKeys() {}
               public static void register(RegisterKeyMappingsEvent event) {
                   SLASH = new KeyMapping("key.sunshine.slash",
                           InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY);
@@ -1603,7 +1212,6 @@ jobs:
 
           cat > src/main/java/com/example/sunshine/client/ModClient.java <<'EOF'
           package com.example.sunshine.client;
-
           import com.example.sunshine.SunPower;
           import com.example.sunshine.SunSkills;
           import com.example.sunshine.SunStorage;
@@ -1613,9 +1221,7 @@ jobs:
           import com.example.sunshine.network.SkillPacket;
           import com.mojang.blaze3d.vertex.PoseStack;
           import net.minecraft.client.Minecraft;
-          import net.minecraft.client.multiplayer.ClientLevel;
           import net.minecraft.core.particles.ParticleTypes;
-          import net.minecraft.world.entity.player.Player;
           import net.minecraft.world.phys.Vec3;
           import net.minecraftforge.api.distmarker.Dist;
           import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
@@ -1624,29 +1230,18 @@ jobs:
           import net.minecraftforge.eventbus.api.SubscribeEvent;
           import net.minecraftforge.fml.common.Mod;
           import net.minecraftforge.network.PacketDistributor;
-
           import java.util.Random;
-
           @Mod.EventBusSubscriber(modid = SunshineMod.MODID, value = Dist.CLIENT)
           public final class ModClient {
-
               private static final Random RANDOM = new Random();
               private static int tickCounter = 0;
               private static boolean charging = false;
               private static long chargeStart = 0L;
-
-              public static boolean isCharging() {
-                  return charging;
-              }
-
+              public static boolean isCharging() { return charging; }
               public static double getCharge() {
-                  if (!charging) {
-                      return 0.0;
-                  }
-                  long held = System.currentTimeMillis() - chargeStart;
-                  return Math.min(1.0, held / 3000.0);
+                  if (!charging) return 0.0;
+                  return Math.min(1.0, (System.currentTimeMillis() - chargeStart) / 3000.0);
               }
-
               @Mod.EventBusSubscriber(modid = SunshineMod.MODID, value = Dist.CLIENT,
                       bus = Mod.EventBusSubscriber.Bus.MOD)
               public static final class ModBus {
@@ -1655,37 +1250,25 @@ jobs:
                       ModKeys.register(event);
                   }
               }
-
               @SubscribeEvent
               public static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
                   double it = SunStorage.effectiveIntensity(event.getEntity());
-                  if (it <= 0.0) {
-                      return;
-                  }
+                  if (it <= 0.0) return;
                   float scale = SunPower.bodyScale(it);
                   PoseStack poseStack = event.getPoseStack();
                   poseStack.pushPose();
                   poseStack.scale(scale, scale, scale);
               }
-
               @SubscribeEvent
               public static void onRenderPlayerPost(RenderPlayerEvent.Post event) {
-                  if (SunStorage.effectiveIntensity(event.getEntity()) <= 0.0) {
-                      return;
-                  }
+                  if (SunStorage.effectiveIntensity(event.getEntity()) <= 0.0) return;
                   event.getPoseStack().popPose();
               }
-
               @SubscribeEvent
               public static void onClientTick(TickEvent.ClientTickEvent event) {
-                  if (event.phase != TickEvent.Phase.END) {
-                      return;
-                  }
+                  if (event.phase != TickEvent.Phase.END) return;
                   Minecraft mc = Minecraft.getInstance();
-                  if (mc.player == null || mc.level == null) {
-                      charging = false;
-                      return;
-                  }
+                  if (mc.player == null || mc.level == null) { charging = false; return; }
                   while (ModKeys.SLASH.consumeClick()) {
                       ModNetwork.CHANNEL.send(PacketDistributor.SERVER.noArg(),
                               new SkillPacket(SunSkills.SLASH));
@@ -1709,15 +1292,13 @@ jobs:
                               new ChargePacket(true));
                   }
                   tickCounter++;
-                  if (tickCounter < 10) {
-                      return;
-                  }
+                  if (tickCounter < 10) return;
                   tickCounter = 0;
                   double it = SunStorage.effectiveIntensity(mc.player);
-                  if (it > 0.5 && mc.level instanceof ClientLevel clientLevel) {
+                  if (it > 0.5) {
                       Vec3 pos = mc.player.position();
                       for (int i = 0; i < 4; i++) {
-                          clientLevel.addParticle(ParticleTypes.FLAME,
+                          mc.level.addParticle(ParticleTypes.FLAME,
                                   pos.x + (RANDOM.nextDouble() - 0.5) * 1.0,
                                   pos.y + RANDOM.nextDouble() * 2.1,
                                   pos.z + (RANDOM.nextDouble() - 0.5) * 1.0,
@@ -1730,7 +1311,6 @@ jobs:
 
           cat > src/main/java/com/example/sunshine/client/SunHud.java <<'EOF'
           package com.example.sunshine.client;
-
           import com.example.sunshine.SunPower;
           import com.example.sunshine.SunStorage;
           import com.example.sunshine.SunshineMod;
@@ -1745,27 +1325,17 @@ jobs:
           import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
           import net.minecraftforge.eventbus.api.SubscribeEvent;
           import net.minecraftforge.fml.common.Mod;
-
           @Mod.EventBusSubscriber(modid = SunshineMod.MODID, value = Dist.CLIENT)
           public final class SunHud {
-
               private static final int BAR_WIDTH = 200;
               private static final int BAR_HEIGHT = 10;
-
-              private SunHud() {
-              }
-
+              private SunHud() {}
               @SubscribeEvent
               public static void onRenderGui(RenderGuiOverlayEvent.Pre event) {
-                  if (event.getOverlay() != VanillaGuiOverlay.PLAYER_HEALTH.type()) {
-                      return;
-                  }
+                  if (event.getOverlay() != VanillaGuiOverlay.PLAYER_HEALTH.type()) return;
                   Minecraft mc = Minecraft.getInstance();
-                  if (mc.player == null || mc.level == null) {
-                      return;
-                  }
+                  if (mc.player == null || mc.level == null) return;
                   event.setCanceled(true);
-
                   Player player = mc.player;
                   double it = SunStorage.effectiveIntensity(player);
                   float health = player.getHealth();
@@ -1773,31 +1343,24 @@ jobs:
                   boolean theOne = SunPower.isTheOne(it);
                   boolean night = SunPower.isNight(SunPower.intensity(mc.level));
                   boolean stored = SunStorage.isUsingStored(player);
-
                   GuiGraphics g = event.getGuiGraphics();
                   int sw = mc.getWindow().getGuiScaledWidth();
                   int sh = mc.getWindow().getGuiScaledHeight();
                   int x = sw / 2 - BAR_WIDTH / 2;
                   int y = sh - 52;
-
                   g.fill(x - 2, y - 2, x + BAR_WIDTH + 2, y + BAR_HEIGHT + 2, 0xB0000000);
                   g.fill(x, y, x + BAR_WIDTH, y + BAR_HEIGHT, 0xFF404040);
-
                   int filled = (int) (BAR_WIDTH * Math.max(0.0F, Math.min(1.0F, health / max)));
                   int color = theOne ? 0xFFFFD700
                           : stored ? 0xFF66CCFF
                           : night ? 0xFF5566AA
                           : it > 0.3 ? 0xFFFFAA00 : 0xFFCC8800;
-                  if (filled > 0) {
-                      g.fill(x, y, x + filled, y + BAR_HEIGHT, color);
-                  }
+                  if (filled > 0) g.fill(x, y, x + filled, y + BAR_HEIGHT, color);
                   g.fill(x, y, x + BAR_WIDTH, y + 1, 0x80FFFFFF);
                   g.fill(x, y + BAR_HEIGHT - 1, x + BAR_WIDTH, y + BAR_HEIGHT, 0x80000000);
-
                   String text = String.format("%,.0f / %,.0f", health, max);
                   g.drawString(mc.font, text, sw / 2 - mc.font.width(text) / 2, y - 12,
                           0xFFFFFFFF);
-
                   ItemStack axe = SunStorage.findRhitta(player);
                   int stateY;
                   if (!axe.isEmpty()) {
@@ -1805,16 +1368,13 @@ jobs:
                       int axeY = y + BAR_HEIGHT + 6;
                       g.fill(x, axeY, x + BAR_WIDTH, axeY + 6, 0xB0000000);
                       int axeFilled = (int) (BAR_WIDTH * (storedValue / SunStorage.MAX_SECONDS));
-                      if (axeFilled > 0) {
-                          g.fill(x, axeY, x + axeFilled, axeY + 6, 0xFF33AAFF);
-                      }
+                      if (axeFilled > 0) g.fill(x, axeY, x + axeFilled, axeY + 6, 0xFF33AAFF);
                       g.drawString(mc.font, "斧中储存 " + (int) storedValue + "s",
                               x, axeY - 10, 0xFF99DDFF);
                       stateY = y + BAR_HEIGHT + 18;
                   } else {
                       stateY = y + BAR_HEIGHT + 4;
                   }
-
                   String state;
                   int stateColor;
                   if (theOne) {
@@ -1833,22 +1393,20 @@ jobs:
                   g.drawString(mc.font, state,
                           sw / 2 - mc.font.width(ChatFormatting.stripFormatting(state)) / 2,
                           stateY, stateColor);
-                  if (theOne) {
-                      g.fill(x, stateY - 2, x + BAR_WIDTH, stateY - 1, 0xFFFFD700);
-                  }
+                  if (theOne) g.fill(x, stateY - 2, x + BAR_WIDTH, stateY - 1, 0xFFFFD700);
               }
           }
           EOF
 
           cat > src/main/java/com/example/sunshine/client/SunRenderer.java <<'EOF'
           package com.example.sunshine.client;
-
           import com.example.sunshine.SunEffect;
           import com.example.sunshine.SunshineMod;
           import com.mojang.blaze3d.platform.GlStateManager;
           import com.mojang.blaze3d.systems.RenderSystem;
           import com.mojang.blaze3d.vertex.BufferBuilder;
-          import com.mojang.blaze3d.vertex.DefaultVertexFormat;import com.mojang.blaze3d.vertex.PoseStack;
+          import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+          import com.mojang.blaze3d.vertex.PoseStack;
           import com.mojang.blaze3d.vertex.Tesselator;
           import com.mojang.blaze3d.vertex.VertexFormat;
           import net.minecraft.client.Minecraft;
@@ -1860,40 +1418,27 @@ jobs:
           import net.minecraftforge.eventbus.api.SubscribeEvent;
           import net.minecraftforge.fml.common.Mod;
           import org.joml.Matrix4f;
-
           import java.util.Iterator;
           import java.util.List;
-
           @Mod.EventBusSubscriber(modid = SunshineMod.MODID, value = Dist.CLIENT)
           public final class SunRenderer {
-
               private static final int SEGMENTS = 24;
-
-              private SunRenderer() {
-              }
-
+              private SunRenderer() {}
               @SubscribeEvent
               public static void onRenderLevel(RenderLevelStageEvent event) {
-                  if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
-                      return;
-                  }
+                  if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
                   ClientLevel level = Minecraft.getInstance().level;
-                  if (level == null) {
-                      return;
-                  }
+                  if (level == null) return;
                   long time = level.getGameTime();
                   List<SunEffect> effects = ClientEffects.get();
                   effects.removeIf(e -> time - e.start() >= e.duration());
-                  if (effects.isEmpty() && !ModClient.isCharging()) {
-                      return;
-                  }
+                  if (effects.isEmpty() && !ModClient.isCharging()) return;
                   float partial = event.getPartialTick();
                   PoseStack poseStack = event.getPoseStack();
                   Vec3 camera = event.getCamera().getPosition();
                   poseStack.pushPose();
                   poseStack.translate(-camera.x, -camera.y, -camera.z);
                   Matrix4f matrix = poseStack.last().pose();
-
                   RenderSystem.setShader(GameRenderer::getPositionColorShader);
                   RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
                   RenderSystem.enableBlend();
@@ -1903,19 +1448,15 @@ jobs:
                   RenderSystem.disableCull();
                   RenderSystem.depthMask(false);
                   RenderSystem.disableDepthTest();
-
                   Tesselator tesselator = Tesselator.getInstance();
                   BufferBuilder buffer = tesselator.getBuilder();
                   buffer.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-
                   Iterator<SunEffect> iterator = effects.iterator();
                   while (iterator.hasNext()) {
                       SunEffect effect = iterator.next();
                       float age = (time - effect.start()) + partial;
                       float progress = age / effect.duration();
-                      if (progress < 0.0F || progress > 1.0F) {
-                          continue;
-                      }
+                      if (progress < 0.0F || progress > 1.0F) continue;
                       float fade = 1.0F - progress * progress;
                       switch (effect.type()) {
                           case 0 -> drawSlash(buffer, matrix, effect, age, camera, fade);
@@ -1928,19 +1469,15 @@ jobs:
                       drawCharging(buffer, matrix, camera);
                   }
                   tesselator.end();
-
                   RenderSystem.enableCull();
                   RenderSystem.depthMask(true);
                   RenderSystem.enableDepthTest();
                   RenderSystem.disableBlend();
                   poseStack.popPose();
               }
-
               private static void drawCharging(BufferBuilder buffer, Matrix4f matrix, Vec3 camera) {
                   Minecraft mc = Minecraft.getInstance();
-                  if (mc.player == null) {
-                      return;
-                  }
+                  if (mc.player == null) return;
                   double charge = ModClient.getCharge();
                   Vec3 center = mc.player.getEyePosition()
                           .add(mc.player.getLookAngle().scale(1.2));
@@ -1955,16 +1492,13 @@ jobs:
                               255, 180 + i * 15, 60 + i * 20);
                   }
               }
-
               private static void drawSlash(BufferBuilder buffer, Matrix4f matrix,
                                             SunEffect effect, float age, Vec3 camera, float fade) {
                   Vec3 dir = effect.b().normalize();
                   Vec3 center = effect.a().add(dir.scale(1.6 * age));
                   Vec3 toCam = camera.subtract(center).normalize();
                   Vec3 perp = dir.cross(toCam);
-                  if (perp.lengthSqr() < 1.0E-6) {
-                      return;
-                  }
+                  if (perp.lengthSqr() < 1.0E-6) return;
                   perp = perp.normalize();
                   Vec3 from = center.add(dir.scale(1.2));
                   Vec3 to = center.add(dir.scale(-1.2));
@@ -1974,7 +1508,6 @@ jobs:
                       quad(buffer, matrix, from, to, perp, width, alpha, 255, 200, 90);
                   }
               }
-
               private static void drawSun(BufferBuilder buffer, Matrix4f matrix,
                                           SunEffect effect, float age, Vec3 camera, float fade) {
                   Vec3 dir = effect.b().normalize();
@@ -1982,7 +1515,7 @@ jobs:
                   double radius = effect.size();
                   Vec3 toCam = camera.subtract(center).normalize();
                   Vec3 right = new Vec3(0.0, 1.0, 0.0).cross(toCam).normalize();
-                  Vec3 up = toCam.cross(right).normalize();
+                  Vec3 up =toCam.cross(right).normalize();
                   for (int i = 0; i < 4; i++) {
                       double r = radius * (1.0 - i * 0.22);
                       float alpha = fade * (0.15F + i * 0.18F);
@@ -1990,7 +1523,6 @@ jobs:
                               255, 180 + i * 15, 60 + i * 20);
                   }
               }
-
               private static void drawSuperSlash(BufferBuilder buffer, Matrix4f matrix,
                                                  SunEffect effect, Vec3 camera, float fade) {
                   Vec3 center = effect.a().add(0, 1.0, 0);
@@ -2001,11 +1533,9 @@ jobs:
                   for (int i = 0; i < 4; i++) {
                       double r = radius * (1.0 - i * 0.2);
                       float alpha = fade * (0.12F + i * 0.14F);
-                      sphere(buffer, matrix, center, right, up, r, alpha,
-                              255, 210, 120 + i * 20);
+                      sphere(buffer, matrix, center, right, up, r, alpha, 255, 210, 120 + i * 20);
                   }
               }
-
               private static void drawExplosion(BufferBuilder buffer, Matrix4f matrix,
                                                 SunEffect effect, Vec3 camera, float fade) {
                   Vec3 center = effect.a();
@@ -2020,7 +1550,6 @@ jobs:
                               255, 160 + i * 20, 40 + i * 20);
                   }
               }
-
               private static void quad(BufferBuilder buffer, Matrix4f matrix, Vec3 from, Vec3 to,
                                        Vec3 perp, double width, float alpha,
                                        int r, int g, int b) {
@@ -2042,7 +1571,6 @@ jobs:
                       vertex(buffer, matrix, p0.add(perp.scale(-w0)), r, g, b, a);
                   }
               }
-
               private static void sphere(BufferBuilder buffer, Matrix4f matrix, Vec3 center,
                                          Vec3 right, Vec3 up, double radius, float alpha,
                                          int r, int g, int b) {
@@ -2059,12 +1587,10 @@ jobs:
                       vertex(buffer, matrix, p1, r, g, b, a);
                   }
               }
-
               private static void vertex(BufferBuilder buffer, Matrix4f matrix, Vec3 pos,
                                          int r, int g, int b, int a) {
                   buffer.vertex(matrix, (float) pos.x, (float) pos.y, (float) pos.z)
-                          .color(r, g, b, a)
-                          .endVertex();
+                          .color(r, g, b, a).endVertex();
               }
           }
           EOF
